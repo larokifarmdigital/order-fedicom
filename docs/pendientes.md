@@ -2,8 +2,12 @@
 
 ## Bloqueantes (del cliente)
 
-- [ ] **Formato del fichero de pedido** que lee Sage de `\\WMSLAROKIFARM\Fedicomv3\`. Pedir ficheros reales de los pedidos v1/v2 actuales y su especificación (probablemente FEDICOM 2, texto de ancho fijo). Hasta entonces: `FicheroPedidoJsonProvisionalWriter`.
-- [ ] **Quién mueve el fichero a `\Historico\`**: ¿su proceso al leerlo o nuestro sistema? (Hoy suponemos que lo mueve su proceso y detectamos la recogida porque el fichero desaparece.)
+- [x] **Formato del fichero de pedido**: lo definimos nosotros (confirmado por Pedro). Propuesta v1 en `docs/formato-fichero-pedido.md` (CSV `;`, implementado en `FicheroPedidoCsvWriter`).
+- [ ] Enviar `docs/formato-fichero-pedido.md` a quien configure la importación en Sage y que responda sus preguntas (sección 8). ¿Quién es?
+- [x] **Quién mueve el fichero a `\Historico\`**: Sage, al importarlo (confirmado). Sage pasa el pedido a Mecalux.
+- [x] Carpetas nuevas y separadas de v1/v2: `\\WMSLAROKIFARM\Fedicomv3\` y `\Historico\`. Las crea Rafa al empezar las pruebas.
+- [x] No hay Sage de pruebas: las primeras pruebas reales serán pedidos pequeños, avisando al almacén.
+- [ ] Conservar el nombre del fichero al moverlo a `\Historico\` y usar `\Errores\` para los rechazados (pedido en el documento de formato).
 - [ ] Mensaje del cliente cortado: "la información que pongas en el fichero de comunicación, pued…".
 - [ ] Qué significan las descripciones con `!!!` y si existe un campo de baja en Sage para filtrar artículos.
 - [ ] Cómo entran las **devoluciones** en Sage (¿también por fichero?).
@@ -11,7 +15,8 @@
 
 ## Infraestructura (Rafa)
 
-- [ ] Máquina virtual Windows: 2 vCPU, 4–8 GB RAM, 40–60 GB disco, IP interna fija.
+- [ ] Máquina virtual **Linux** (la crean Rafa o Juan Carlos): 2 vCPU, 4–8 GB RAM, 40–60 GB disco, IP interna fija, accesible por la VPN.
+- [ ] Contraseña del usuario SQL `PIVOT` (Pedro la pasa por WhatsApp; nunca en Git).
 - [ ] Acceso AnyDesk a la VM.
 - [ ] Acceso desde la VM a SQL Server (192.168.71.102) y a `\\WMSLAROKIFARM\Fedicomv3\` con permiso de escritura.
 - [ ] Puerto 443 accesible desde la VPN de las farmacias.
@@ -31,7 +36,7 @@
 - [x] Limitar intentos de login: 5 fallos seguidos → 15 min bloqueado (429). En memoria.
 - [x] Tests de la lógica de pedidos: faltas, pendientes, duplicados, concurrencia, fallos de carpeta (`pnpm test`). F1.
 - [ ] Tests de contrato FEDICOM con los ejemplos del PDF.
-- [ ] Script de despliegue en Windows (pull, build, reiniciar servicio) y guía de instalación.
+- [ ] Guía de instalación en Linux: `systemd`, montaje CIFS de la carpeta de Sage, HTTPS, script de despliegue (pull, build, reiniciar).
 
 ## Antes de producción (revisión de seguridad)
 

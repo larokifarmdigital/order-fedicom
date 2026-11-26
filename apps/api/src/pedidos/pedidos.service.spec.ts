@@ -7,7 +7,7 @@ import type { SesionToken } from '../auth/auth.service.js';
 import { TiempoAgotadoError } from '../common/tiempo-limite.js';
 import { abrirSqlite, migrar, type Db } from '../db/conexion.js';
 import type { SagePort } from '../sage/sage.port.js';
-import { FicheroPedidoJsonProvisionalWriter } from './fichero-pedido.writer.js';
+import { FicheroPedidoCsvWriter } from './fichero-pedido.writer.js';
 import { PedidosSqlRepository } from './pedidos.repository.js';
 import { PedidosService } from './pedidos.service.js';
 
@@ -51,7 +51,7 @@ describe('PedidosService.crear', () => {
   let db: Db;
   let repo: PedidosSqlRepository;
   let dir: string;
-  let writer: FicheroPedidoJsonProvisionalWriter;
+  let writer: FicheroPedidoCsvWriter;
 
   const servicio = (stock: Record<string, number>) => new PedidosService(sageFalso(stock), repo, writer);
   const ficheros = async () => (await readdir(dir)).filter((f) => f.startsWith('PED_'));
@@ -62,7 +62,7 @@ describe('PedidosService.crear', () => {
     repo = new PedidosSqlRepository(db);
     dir = await mkdtemp(join(tmpdir(), 'lk-pedidos-'));
     await mkdir(join(dir, 'Historico'));
-    writer = new FicheroPedidoJsonProvisionalWriter({ dir, historicoDir: join(dir, 'Historico'), tiempoLimiteMs: 2000 });
+    writer = new FicheroPedidoCsvWriter({ dir, historicoDir: join(dir, 'Historico'), tiempoLimiteMs: 2000 });
   });
 
   afterEach(async () => {
@@ -75,7 +75,7 @@ describe('PedidosService.crear', () => {
 
     expect(status).toBe(201);
     expect(pedido.lineas[0]).toMatchObject({ cantidad: 2, cantidadFalta: 0, precio: 2.5 });
-    expect(await ficheros()).toEqual([`PED_${pedido.numeroPedido}.json`]);
+    expect(await ficheros()).toEqual([`PED_${pedido.numeroPedido}.csv`]);
     expect((await repo.buscar(pedido.numeroPedido!))?.estado).toBe('EN_CARPETA');
   });
 
@@ -84,10 +84,10 @@ describe('PedidosService.crear', () => {
 
     expect(pedido.lineas[0].cantidadFalta).toBe(2);
     expect(pedido.lineas[0].incidencias?.map((i) => i.codigo)).toEqual(['LIN-PED-WARN-001']);
-    const contenido = JSON.parse(await readFile(join(dir, `PED_${pedido.numeroPedido}.json`), 'utf8')) as {
-      lineas: { cantidad: number }[];
-    };
-    expect(contenido.lineas).toEqual([{ codigoArticulo: 'A', cantidad: 3 }]);
+    const filas = (await readFile(join(dir, `PED_${pedido.numeroPedido}.csv`), 'utf8')).trim().split('\r\n');
+    // Cabecera + 1 línea; la cantidad es la servida (3), no la pedida (5).
+    expect(filas).toHaveLength(2);
+    expect(filas[1].split(';')[6]).toBe('3');
   });
 
   it('nada que servir: SIN_SERVICIO y sin fichero', async () => {
@@ -228,7 +228,7 @@ describe('PedidosService: consultar e historial (cada farmacia solo ve lo suyo)'
     db = abrirSqlite(':memory:');
     await migrar(db);
     dir = await mkdtemp(join(tmpdir(), 'lk-consulta-'));
-    const writer = new FicheroPedidoJsonProvisionalWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 });
+    const writer = new FicheroPedidoCsvWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 });
     s = new PedidosService(sageFalso({ A: 100 }), new PedidosSqlRepository(db), writer);
   });
 

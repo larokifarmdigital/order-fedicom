@@ -1,5 +1,6 @@
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { aFechaHoraFedicom } from '@larokifarm/fedicom';
 import { conTiempoLimite } from '../common/tiempo-limite.js';
 import type { PedidoGuardado } from './pedidos.repository.js';
 
@@ -34,43 +35,70 @@ export interface OpcionesFicheroPedido {
   tiempoLimiteMs: number;
 }
 
+/** Columnas del fichero, en este orden. Especificación: docs/formato-fichero-pedido.md (formato v1). */
+export const COLUMNAS_FICHERO = [
+  'numeroPedido',
+  'codigoCliente',
+  'numeroPedidoOrigen',
+  'fechaPedido',
+  'linea',
+  'codigoArticulo',
+  'cantidad',
+  'observaciones',
+] as const;
+
+/** Texto libre sin separadores ni saltos de línea: una fila del CSV nunca se parte. */
+function limpio(texto: string | undefined): string {
+  return (texto ?? '').replace(/[;\r\n\t]+/g, ' ').trim();
+}
+
 /**
- * ADAPTADOR PROVISIONAL — formato JSON de prueba.
- *
- * ⚠️ PENDIENTE: el formato real lo define el fichero que lee Sage
- * (probablemente el mismo que los pedidos FEDICOM v1/v2 actuales, texto de ancho fijo).
- * Cuando el cliente pase ficheros reales, crear un adaptador nuevo (p. ej. FicheroFedicom2Writer)
- * y registrarlo en pedidos.module.ts. Solo se escriben las unidades SERVIDAS.
- *
- * Escritura atómica: se escribe con extensión .tmp y se renombra al terminar,
- * para que Sage nunca lea un fichero a medio escribir.
- * Todo es asíncrono: si la carpeta de red va lenta, la API sigue atendiendo al resto.
+ * Contenido del fichero (formato v1): CSV con `;`, UTF-8 sin BOM, saltos CRLF, una cabecera
+ * y una fila por línea con unidades servidas. Solo se escriben las unidades SERVIDAS.
  */
-export class FicheroPedidoJsonProvisionalWriter implements FicheroPedidoWriter {
+export function contenidoFichero(pedido: PedidoGuardado): string {
+  const fecha = aFechaHoraFedicom(new Date(pedido.fechaPedido));
+  const filas = pedido.lineas
+    .map((l) => ({ l, servidas: l.cantidad - (l.cantidadFalta ?? 0) }))
+    .filter(({ servidas }) => servidas > 0)
+    .map(({ l, servidas }) =>
+      [
+        pedido.numeroPedido,
+        pedido.codigoCliente,
+        limpio(pedido.numeroPedidoOrigen),
+        fecha,
+        String(l.orden ?? 0),
+        l.codigoArticulo,
+        String(servidas),
+        limpio(pedido.observaciones),
+      ].join(';'),
+    );
+  return [COLUMNAS_FICHERO.join(';'), ...filas].join('\r\n') + '\r\n';
+}
+
+/**
+ * ADAPTADOR: fichero CSV que importa Sage (formato v1, lo definimos nosotros).
+ *
+ * Escritura atómica: se escribe como .csv.tmp y se renombra al terminar,
+ * para que Sage nunca lea un fichero a medio escribir (el importador solo debe leer *.csv).
+ */
+export class FicheroPedidoCsvWriter implements FicheroPedidoWriter {
   constructor(private readonly opciones: OpcionesFicheroPedido) {}
 
   nombreFichero(numeroPedido: string): string {
-    return `PED_${numeroPedido}.json`;
+    return `PED_${numeroPedido}.csv`;
   }
 
   async escribir(pedido: PedidoGuardado): Promise<void> {
     const { dir, tiempoLimiteMs } = this.opciones;
     const nombre = this.nombreFichero(pedido.numeroPedido);
-    const contenido = {
-      numeroPedido: pedido.numeroPedido,
-      codigoCliente: pedido.codigoCliente,
-      fecha: pedido.fechaPedido,
-      lineas: pedido.lineas
-        .map((l) => ({ codigoArticulo: l.codigoArticulo, cantidad: l.cantidad - (l.cantidadFalta ?? 0) }))
-        .filter((l) => l.cantidad > 0),
-    };
     const destino = join(dir, nombre);
     const tmp = `${destino}.tmp`;
 
     const tarea = (async () => {
       try {
         await mkdir(dir, { recursive: true });
-        await writeFile(tmp, JSON.stringify(contenido, null, 2), 'utf8');
+        await writeFile(tmp, contenidoFichero(pedido), 'utf8');
         await rename(tmp, destino);
       } catch (e) {
         // Que no quede un .tmp a medias en la carpeta de Sage.

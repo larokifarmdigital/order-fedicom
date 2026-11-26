@@ -94,4 +94,4 @@ pnpm test           # tests de la API (Vitest)
 
 ## Estado y pendientes
 
-Ver `docs/pendientes.md`. Lo más importante: **el formato real del fichero de pedido** (hoy hay un writer JSON provisional en `apps/api/src/pedidos/fichero-pedido.writer.ts`).
+Ver `docs/pendientes.md`. El **formato del fichero de pedido** lo definimos nosotros: `docs/formato-fichero-pedido.md` (v1, CSV `;`), implementado en `apps/api/src/pedidos/fichero-pedido.writer.ts`. Si cambia el formato, cambiar los dos y subir la versión.
