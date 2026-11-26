@@ -1,0 +1,21 @@
+{
+  "name": "larokifarm-pedidos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plataforma de pedidos FEDICOM v3 para las farmacias de Larokifarm",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:fedicom": "pnpm --filter @larokifarm/fedicom build",
+    "dev": "pnpm build:fedicom && pnpm --parallel --filter @larokifarm/api --filter @larokifarm/web dev",
+    "dev:api": "pnpm build:fedicom && pnpm --filter @larokifarm/api dev",
+    "dev:web": "pnpm build:fedicom && pnpm --filter @larokifarm/web dev",
+    "build": "pnpm build:fedicom && pnpm --filter @larokifarm/api build && pnpm --filter @larokifarm/web build",
+    "start": "pnpm --filter @larokifarm/api start",
+    "typecheck": "pnpm build:fedicom && pnpm -r typecheck",
+    "test": "pnpm build:fedicom && pnpm --filter @larokifarm/api test",
+    "demo:fedicom": "node scripts/demo-fedicom.mjs"
+  }
+}

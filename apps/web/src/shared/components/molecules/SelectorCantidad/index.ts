@@ -1,0 +1,1 @@
+export { SelectorCantidad } from './SelectorCantidad';

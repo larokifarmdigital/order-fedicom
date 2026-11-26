@@ -1,0 +1,42 @@
+[
+  {
+    "user": "laguna",
+    "passwordHash": "$2b$10$62jZ3NzhLHpjpKO5prLExegZQVp9vhtP9Kz4fJhu38Nx/4p2OVUES",
+    "codigoCliente": "430000001",
+    "nombre": "Farmacia Laguna",
+    "rol": "farmacia",
+    "activo": true
+  },
+  {
+    "user": "torrents",
+    "passwordHash": "$2b$10$62jZ3NzhLHpjpKO5prLExegZQVp9vhtP9Kz4fJhu38Nx/4p2OVUES",
+    "codigoCliente": "430000002",
+    "nombre": "Farmacia Torrents",
+    "rol": "farmacia",
+    "activo": true
+  },
+  {
+    "user": "broggi",
+    "passwordHash": "$2b$10$62jZ3NzhLHpjpKO5prLExegZQVp9vhtP9Kz4fJhu38Nx/4p2OVUES",
+    "codigoCliente": "430000003",
+    "nombre": "Farmacia Broggi",
+    "rol": "farmacia",
+    "activo": true
+  },
+  {
+    "user": "chamarro",
+    "passwordHash": "$2b$10$62jZ3NzhLHpjpKO5prLExegZQVp9vhtP9Kz4fJhu38Nx/4p2OVUES",
+    "codigoCliente": "430000004",
+    "nombre": "Farmacia Chamarro",
+    "rol": "farmacia",
+    "activo": true
+  },
+  {
+    "user": "admin",
+    "passwordHash": "$2b$10$62jZ3NzhLHpjpKO5prLExegZQVp9vhtP9Kz4fJhu38Nx/4p2OVUES",
+    "codigoCliente": "LAROKIFARM",
+    "nombre": "Larokifarm (administración)",
+    "rol": "admin",
+    "activo": true
+  }
+]

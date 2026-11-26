@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* Tokens de diseño. Ajustar a la marca de Larokifarm cuando se tenga. */
+@theme inline {
+  --color-marca-50: #eef7f3;
+  --color-marca-100: #d5ede2;
+  --color-marca-200: #a9d9c3;
+  --color-marca-500: #1f8a5b;
+  --color-marca-600: #18724b;
+  --color-marca-700: #135a3b;
+  --color-marca-800: #0f4a31;
+  --color-marca-900: #0b3825;
+  --font-sans: var(--fuente-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  /* Tailwind 4 ya no pone cursor de mano en los botones. */
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+
+  /* Foco visible y coherente en toda la app (teclado). */
+  :focus-visible {
+    outline: 2px solid var(--color-marca-600);
+    outline-offset: 2px;
+  }
+
+  /* Los números no "bailan" al cambiar (precios, cantidades). */
+  .cifras {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}

@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+
+# Compilados
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# Secretos y datos locales (NUNCA subir a Git)
+.env
+.env.*
+!.env.example
+apps/api/data/usuarios.json
+apps/api/data/pedidos.json
+apps/api/data/*.sqlite*
+apps/api/tmp/
+certs/
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+next-env.d.ts
+
+# Capturas de Playwright (herramientas)
+.playwright-mcp/
+
+# Notas personales (mensajes, borradores). No se suben a Git.
+notas/
