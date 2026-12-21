@@ -17,6 +17,8 @@ export interface Usuario {
 /** PUERTO: de dónde salen los usuarios. Hoy un JSON; más adelante, la BD propia. */
 export interface UsuariosRepository {
   buscar(user: string): Promise<Usuario | null>;
+  /** Todos los usuarios (p. ej. para poner nombre a cada farmacia en el historial del admin). */
+  listar(): Promise<Usuario[]>;
 }
 export const USUARIOS_REPOSITORY = Symbol('USUARIOS_REPOSITORY');
 
@@ -34,7 +36,7 @@ const esquemaUsuarios = z.array(
 /**
  * ADAPTADOR provisional: usuarios en data/usuarios.json (no se sube a Git).
  * Crear usuarios con: pnpm --filter @larokifarm/api crear-usuario
- * TODO: sustituir por la BD propia cuando exista (ver docs/arquitectura.md).
+ * Provisional hasta tener los usuarios en la BD propia (docs/pendientes.md).
  */
 @Injectable()
 export class UsuariosJsonRepository implements UsuariosRepository {
@@ -47,6 +49,10 @@ export class UsuariosJsonRepository implements UsuariosRepository {
       return [];
     }
     return esquemaUsuarios.parse(JSON.parse(readFileSync(ruta, 'utf8')));
+  }
+
+  async listar(): Promise<Usuario[]> {
+    return this.leer();
   }
 
   async buscar(user: string): Promise<Usuario | null> {

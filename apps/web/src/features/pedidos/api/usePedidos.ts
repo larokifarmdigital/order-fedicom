@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Pedido } from '@larokifarm/fedicom';
+import { useSesionStore } from '@/features/auth/store/sesionStore';
 import { useCarritoStore } from '@/features/carrito/store/carritoStore';
 import { crearPedido, historialPedidos } from '../infrastructure/pedidosRepositoryHttp';
 
@@ -19,6 +20,8 @@ export function useEnviarPedido() {
   });
 }
 
+/** Historial: la farmacia, sus últimos 50; el admin, los últimos 200 de todas (para poder filtrar por farmacia). */
 export function useHistorialPedidos() {
-  return useQuery({ queryKey: ['pedidos'], queryFn: historialPedidos, refetchInterval: 60_000 });
+  const limite = useSesionStore((s) => (s.usuario?.rol === 'admin' ? 200 : 50));
+  return useQuery({ queryKey: ['pedidos', limite], queryFn: () => historialPedidos(limite), refetchInterval: 60_000 });
 }

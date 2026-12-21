@@ -31,7 +31,38 @@ export interface TablaPedidoLineas {
   incidencias: string | null;
 }
 
+export interface TablaDevoluciones {
+  numero_devolucion: string;
+  codigo_cliente: string;
+  usuario: string;
+  /** ISO 8601 */
+  fecha_devolucion: string;
+  estado: string;
+  fichero: string | null;
+  observaciones: string | null;
+}
+
+export interface TablaDevolucionLineas {
+  numero_devolucion: string;
+  posicion: number;
+  orden: number;
+  numero_albaran: string;
+  /** dd/MM/yyyy */
+  fecha_albaran: string;
+  orden_linea_albaran: number | null;
+  codigo_articulo: string;
+  descripcion_articulo: string | null;
+  cantidad: number;
+  codigo_motivo: string;
+  lote: string | null;
+  /** dd/MM/yyyy */
+  fecha_caducidad: string | null;
+  observaciones: string | null;
+}
+
 export interface BaseDatos {
   pedidos: TablaPedidos;
   pedido_lineas: TablaPedidoLineas;
+  devoluciones: TablaDevoluciones;
+  devolucion_lineas: TablaDevolucionLineas;
 }

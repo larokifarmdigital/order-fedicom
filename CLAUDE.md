@@ -1,5 +1,7 @@
 # CLAUDE.md — Plataforma de pedidos FEDICOM v3 · Larokifarm
 
+Última actualización: 2026-12-21
+
 Contexto permanente del proyecto para Claude Code. Léelo entero antes de proponer o cambiar nada.
 
 ## Qué es
@@ -7,9 +9,9 @@ Contexto permanente del proyecto para Claude Code. Léelo entero antes de propon
 Larokifarm es un **distribuidor farmacéutico**. Sus 4 farmacias hacen pedidos hoy con FEDICOM v1/v2.
 Este proyecto les da:
 
-1. Una **web propia** (PWA) para buscar artículos, ver si están disponibles y enviar pedidos y devoluciones.
+1. Una **web propia** (PWA) para buscar artículos, ver si están disponibles y enviar pedidos y devoluciones (FEDICOM 5.4).
 2. Un **web service FEDICOM v3** que recibe esos pedidos (y en el futuro los de cualquier programa de farmacia: Farmatic, Unycop…).
-3. Un **panel de administración** para Larokifarm.
+3. Un **panel de administración** para Larokifarm (hoy: modo admin de solo consulta; propuesta del backoffice en `docs/propuesta-backoffice.md`).
 
 Flujo de un pedido:
 ```
@@ -21,21 +23,24 @@ Sage 200c lee esa carpeta cada 4 min → pasa el pedido a Mecalux (almacén) →
 
 ## Despliegue (decidido)
 
-- Todo **local**: una **máquina virtual Windows** dentro de un servidor físico de la oficina, encendida 24 h.
+- Todo **local**: la **VM Windows 10 Pro existente del cliente**, en un servidor físico de la oficina, 24 h. Tiene automatizaciones en producción: **desconectar la sesión, nunca cerrarla**.
 - Las farmacias entran por la **VPN privada** de Larokifarm. **Nada expuesto a internet.**
 - **Un solo proceso Node**: NestJS sirve la API (`/api/*`) **y** la web compilada (`apps/web/out`). Sin Apache.
 - HTTPS con subdominio interno (ej. `pedidos.larokifarm.es` → IP interna) y Let's Encrypt (validación DNS; dominio en cdmon).
-- Se ejecuta como **servicio de Windows** (NSSM o similar). Despliegue: `git pull` → `pnpm build` → reiniciar servicio.
+- Instalación en la VM: Node 24 + Git → `git clone` → `pnpm install` → `pnpm preparar` → contraseña PIVOT en `apps/api/.env` → `pnpm build` → `pnpm start` (guía: `docs/instalacion-vm.md`). `pnpm preparar` (`scripts/preparar.mjs`) crea en el Escritorio `LarokifarmOrders\{Orders,Returns}\{History,Errors}` y `Data\` (nombres de carpetas en inglés y sin guiones: costumbre del cliente) y el `.env` de producción; `Orders` es provisional hasta que Joan Carles pase la ruta de la carpeta compartida en WMSLAROKIFARM (cambiar `PEDIDOS_DIR` y `PEDIDOS_HISTORICO_DIR`; lo mismo con `DEVOLUCIONES_*` para `Returns`). En desarrollo las carpetas son `apps/api/tmp/{orders,returns}`.
+- La BD propia sigue en **SQLite** (decidido: no Neon).
+- Más adelante, **servicio de Windows** (NSSM). Actualizar: `git pull` → `pnpm install` → `pnpm build` → reiniciar.
 - La VM puede tener solo **4 GB de RAM**: nada de Docker en la VM; si compilar Next da problemas, se compila en el Mac.
 - Desarrollo: en un **Mac**, desde la oficina (llega a SQL Server por la red local).
 
 ## Estructura (monorepo pnpm)
 
 ```
-apps/api        NestJS 12 (ESM). Módulos: auth, sage, catalogo, pedidos, salud
-apps/web        Next.js 16, export estático, por features (auth, catalogo, carrito, pedidos)
+apps/api        NestJS 12 (ESM). Módulos: auth, sage, catalogo, pedidos, devoluciones, salud (+ `common`, `db`, `config`)
+apps/web        Next.js 16, export estático, por features (auth, catalogo, carrito, pedidos, devoluciones; rutas `/devoluciones` y `/devoluciones/nueva`)
 packages/fedicom  Tipos y códigos del protocolo (sección 7 y anexo 8 del PDF). Fuente única de verdad.
-docs/           Arquitectura, pendientes, PDF de FEDICOM
+docs/           Arquitectura, pendientes, formatos de fichero, instalación en la VM, PDF de FEDICOM
+scripts/        preparar.mjs (despliegue), demo
 ```
 
 Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front y back, un solo `git pull` en el servidor.
@@ -50,8 +55,9 @@ Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front 
 - **Stock real** = stock de Sage − unidades de pedidos ya escritos en la carpeta que Sage aún no ha importado (estado `EN_CARPETA`).
 - **Concurrencia**: los pedidos se procesan **de uno en uno** (`Mutex`) para no asignar dos veces la última unidad.
 - La pantalla es orientativa; **la comprobación definitiva es al enviar** el pedido. Si algo se agotó → `cantidadFalta` + `LIN-PED-WARN-001`.
-- Una farmacia solo puede pedir y consultar **sus** pedidos (`codigoCliente` del token).
-- Ocultar artículos "basura": descripción `xxx%`, `nooo%`, precio 0. (`!!!` pendiente de confirmar.)
+- Una farmacia solo puede pedir y consultar **sus** pedidos y devoluciones (`codigoCliente` del token). El **admin** ve los de todas las farmacias (con el nombre de la farmacia), **no crea** (error AUTH-006) y la web lo lleva al historial.
+- `MOSTRAR_DATOS_SAGE=true` (solo pruebas, en producción `false`) habilita la vista del albarán en bruto; las columnas privadas se filtran siempre en `sage/columnas-privadas.ts`.
+- Ocultar artículos "basura": descripción `xxx%`, `nooo%`, precio 0. (`!!!` parece promoción; ver `docs/articulos-ocultos.md`.)
 - Escritura de ficheros **atómica** (`.tmp` + renombrar) para que Sage no lea un fichero a medias.
 
 ## Clientes (farmacias)
@@ -65,13 +71,15 @@ Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front 
 
 ## Fuera de alcance por ahora
 
-Códigos de barras, tarifas/descuentos por farmacia, albaranes, facturas, servicio demorado (`PUT /pedidos`), mantener el canal v1/v2.
+Códigos de barras, tarifas/descuentos por farmacia, facturas, mostrar albaranes como funcionalidad propia (solo se leen para validar devoluciones), servicio demorado (`PUT /pedidos`), mantener el canal v1/v2.
 
 ## Convenciones de código
 
+- **Guía de la API para quien llega nuevo: `apps/api/README.md`** (carpetas, cómo viaja una petición, patrones y recetas). Lo común a pedidos y devoluciones vive en un solo sitio: estados y envío de ficheros a Sage en `common/envio-sage.ts`, numeración LK/DV en `db/numeracion.ts`, nombres de farmacia en `auth/nombres-farmacias.ts`. Las reglas de negocio son funciones puras con su test: `pedidos/reparto-stock.ts`, `devoluciones/reglas-devolucion.ts`.
+
 - TypeScript estricto, sin `any`. Validación con **zod** en todas las entradas (API) y respuestas (web).
 - API: BD propia con **Kysely** (hoy SQLite en `apps/api/data/pedidos.sqlite`; migraciones en `src/db/migraciones.ts`, nunca editar una ya aplicada). Puertos (interfaces + `Symbol`) y adaptadores por módulo (`SagePort` → `SageSqlAdapter` / `SageCsvAdapter`). Configuración solo en `apps/api/src/config/env.ts`.
-- Web: organización **por feature** + Atomic Design en `shared/components`; axios en `shared/infrastructure/http` (publicApi / privateApi con interceptors); TanStack Query en `features/<x>/api`; zustand para sesión y carrito. Sin ceremonia vacía: use cases solo donde hay lógica.
+- Web: estilo limpio y premium con la marca Larokifarm (tokens del backoffice; fuentes Gilroy y Geist Mono locales). **Iconos**: un `.svg` por icono en `src/shared/assets/icons/` usados con el componente `Icon`; sin lucide-react ni `<svg>` a mano. Organización **por feature** + Atomic Design en `shared/components`; axios en `shared/infrastructure/http` (publicApi / privateApi con interceptors); TanStack Query en `features/<x>/api`; zustand para sesión y carrito. Sin ceremonia vacía: use cases solo donde hay lógica.
 - Imports ESM en la API **con extensión `.js`**.
 - Comentarios y textos de la UI **en español**. Nombres de dominio en español (pedido, linea, farmacia…).
 - Rutas de ficheros siempre con `path.join`/`resolve` (Mac en desarrollo, Windows en producción).
@@ -83,9 +91,11 @@ Códigos de barras, tarifas/descuentos por farmacia, albaranes, facturas, servic
 pnpm install
 cp apps/api/.env.example apps/api/.env      # y rellenar
 cp apps/api/data/usuarios.ejemplo.json apps/api/data/usuarios.json
-pnpm dev            # API :3000 + web :3001
+pnpm dev            # API :3100 + web :3001 (la web usa NEXT_PUBLIC_API_URL; en build, `apps/web/.env.production` = `/api`)
 pnpm build          # fedicom + api + web (out/)
-pnpm start          # producción: API + web en un solo puerto
+pnpm start          # producción: API + web en un solo puerto (:3100)
+pnpm preparar       # VM: carpetas en el Escritorio + apps/api/.env de producción
+pnpm --filter @larokifarm/api crear-usuario -- <user> <clave> <codigoCliente> "<Nombre>" [admin]   # crea/actualiza en USUARIOS_FICHERO
 pnpm typecheck
 pnpm test           # tests de la API (Vitest)
 ```
@@ -94,4 +104,4 @@ pnpm test           # tests de la API (Vitest)
 
 ## Estado y pendientes
 
-Ver `docs/pendientes.md`. El **formato del fichero de pedido** lo definimos nosotros: `docs/formato-fichero-pedido.md` (v1, CSV `;`), implementado en `apps/api/src/pedidos/fichero-pedido.writer.ts`. Si cambia el formato, cambiar los dos y subir la versión.
+Ver `docs/pendientes.md`. **Devoluciones** (FEDICOM 5.4) en `apps/api/src/devoluciones/` (mismo patrón que pedidos: Mutex, ENVIANDO→EN_CARPETA→RECOGIDO/REVISAR, fichero `DEV_<n>.txt`, vigilante); valida cada línea contra el albarán de Sage (solo lectura, `SagePort.albaran`): existe y es del cliente, artículo y línea (`ordenLineaAlbaran`), no más de lo servido menos lo ya devuelto, plazo `DEVOLUCIONES_PLAZO_DIAS`, motivos 11 y 13 no habilitados. Responde una lista: 201, o 206 con las líneas rechazadas en otra devolución sin número. Formato: `docs/formato-fichero-devolucion.md`. Carpetas comunes con pedidos en `common/carpeta-sage.ts`. El **formato del fichero de pedido** lo definimos nosotros: `docs/formato-fichero-pedido.md` (v2, `.txt` con campos separados por `;`), implementado en `apps/api/src/pedidos/fichero-pedido.writer.ts`. Si cambia el formato, cambiar los dos y subir la versión.

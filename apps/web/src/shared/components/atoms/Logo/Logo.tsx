@@ -1,16 +1,39 @@
+import isologo from '@/shared/assets/icons/isologo-larokifarm.svg';
+import logo from '@/shared/assets/icons/logo-larokifarm.svg';
 import { cn } from '@/shared/lib/utils';
 
-/** Marca provisional (cruz de farmacia). Sustituir por el logo de Larokifarm cuando lo tengamos. */
-export function Logo({ className, claro = false }: { className?: string; claro?: boolean }) {
+const VARIANTES = {
+  /** Rombo + «Larokifarm». */
+  logo: { src: logo, proporcion: 1579 / 454 },
+  /** Solo el rombo. */
+  isologo: { src: isologo, proporcion: 1 },
+};
+
+/**
+ * Marca de Larokifarm con sus colores (rombo azul, la R en blanco). Sobre fondo azul,
+ * ponerla encima de algo blanco: el rombo no se vería.
+ */
+export function Logo({
+  variante = 'logo',
+  alto = 28,
+  decorativo = false,
+  className,
+}: {
+  variante?: keyof typeof VARIANTES;
+  alto?: number;
+  /** true cuando el enlace que la contiene ya lleva el nombre accesible. */
+  decorativo?: boolean;
+  className?: string;
+}) {
+  const { src, proporcion } = VARIANTES[variante];
   return (
-    <span className={cn('inline-flex items-center gap-2.5 font-semibold tracking-tight', className)}>
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
-        <rect width="32" height="32" rx="9" className={claro ? 'fill-white' : 'fill-marca-600'} />
-        <path d="M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z" className={claro ? 'fill-marca-600' : 'fill-white'} />
-      </svg>
-      <span className={claro ? 'text-white' : 'text-slate-900'}>
-        Larokifarm <span className={claro ? 'font-normal text-marca-100' : 'font-normal text-slate-500'}>Pedidos</span>
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element -- SVG de marca: no necesita next/image
+    <img
+      src={src.src}
+      alt={decorativo ? '' : 'Larokifarm'}
+      width={Math.round(alto * proporcion)}
+      height={alto}
+      className={cn('shrink-0', className)}
+    />
   );
 }

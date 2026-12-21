@@ -1,7 +1,9 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
+import iconoMenos from '@/shared/assets/icons/minus.svg';
+import iconoMas from '@/shared/assets/icons/plus.svg';
+import { Icon } from '@/shared/components/atoms/Icon';
 
 interface Props {
   valor: number;
@@ -12,21 +14,28 @@ interface Props {
   max?: number;
   /** Pone el foco en la cantidad al aparecer. */
   enfocar?: boolean;
+  /** Enter en la cantidad: confirma (p. ej. volver al buscador para el siguiente artículo). */
+  onConfirmar?: () => void;
+  /** Teclas extra en el campo (navegación por la tabla con las flechas). */
+  onTecla?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }
 
 const botonClase =
-  'grid size-9 place-items-center rounded-lg text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300';
+  'grid size-10 place-items-center border-0 text-ink-2 transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:text-hairline-strong';
 
-/** − [n] +  con botones grandes para usar en tablet. */
-export function SelectorCantidad({ valor, onCambiar, etiqueta, min = 1, max = 9999, enfocar = false }: Props) {
+/**
+ * − [n] +. Con teclado se teclea la cantidad directamente en el campo
+ * (los botones − y + quedan fuera del Tab para no triplicar las paradas en cada fila).
+ */
+export function SelectorCantidad({ valor, onCambiar, etiqueta, min = 1, max = 9999, enfocar = false, onConfirmar, onTecla }: Props) {
   // Lo que se está tecleando: permite borrar el campo para escribir otra cantidad.
   const [borrador, setBorrador] = useState<string | null>(null);
   const valida = (n: number) => Number.isInteger(n) && n >= min && n <= max;
 
   return (
-    <div className="inline-flex items-center rounded-xl bg-white ring-1 ring-slate-300 focus-within:ring-2 focus-within:ring-marca-600">
-      <button type="button" className={botonClase} onClick={() => onCambiar(valor - 1)} disabled={valor <= min} aria-label={`Quitar una unidad (${etiqueta})`}>
-        <Minus className="size-4" aria-hidden="true" />
+    <div className="inline-flex h-10 items-stretch overflow-hidden rounded-xl bg-surface ring-1 ring-inset ring-control">
+      <button type="button" tabIndex={-1} className={botonClase} onClick={() => onCambiar(valor - 1)} disabled={valor <= min} aria-label={`Quitar una unidad (${etiqueta})`}>
+        <Icon src={iconoMenos} />
       </button>
       <input
         type="number"
@@ -35,6 +44,7 @@ export function SelectorCantidad({ valor, onCambiar, etiqueta, min = 1, max = 99
         max={max}
         value={borrador ?? valor}
         autoFocus={enfocar}
+        onFocus={(e) => e.target.select()}
         onChange={(e) => {
           setBorrador(e.target.value);
           const n = Number(e.target.value);
@@ -42,18 +52,20 @@ export function SelectorCantidad({ valor, onCambiar, etiqueta, min = 1, max = 99
         }}
         // Al salir, si lo tecleado no vale (vacío, 0…), vuelve a la cantidad que había.
         onBlur={() => setBorrador(null)}
-        // Enter confirma sin perder el foco.
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
             setBorrador(null);
+            onConfirmar?.();
+            return;
           }
+          onTecla?.(e);
         }}
         aria-label={etiqueta}
-        className="cifras h-9 w-12 bg-transparent text-center text-sm font-medium text-slate-900 [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="cifras w-12 border-x border-hairline bg-transparent text-center text-sm font-semibold text-ink [appearance:textfield] focus:bg-accent-soft focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-accent [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
-      <button type="button" className={botonClase} onClick={() => onCambiar(valor + 1)} disabled={valor >= max} aria-label={`Añadir una unidad (${etiqueta})`}>
-        <Plus className="size-4" aria-hidden="true" />
+      <button type="button" tabIndex={-1} className={botonClase} onClick={() => onCambiar(valor + 1)} disabled={valor >= max} aria-label={`Añadir una unidad (${etiqueta})`}>
+        <Icon src={iconoMas} />
       </button>
     </div>
   );

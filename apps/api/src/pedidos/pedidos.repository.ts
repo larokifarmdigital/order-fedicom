@@ -2,18 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Incidencia, LineaPedido } from '@larokifarm/fedicom';
 import { DB, type Db } from '../db/conexion.js';
 import type { TablaPedidoLineas, TablaPedidos } from '../db/esquema.js';
+import { siguienteNumeroDelDia } from '../db/numeracion.js';
+import type { EstadoEnvio } from '../common/envio-sage.js';
 
 /**
- * Estados internos de un pedido:
- *  - SIN_SERVICIO: no se podía servir ninguna línea; no se generó fichero.
- *  - ENVIANDO: pedido guardado; su fichero se está escribiendo (o no se sabe si llegó a escribirse).
- *  - EN_CARPETA: fichero escrito en la carpeta; Sage aún no lo ha recogido.
- *  - RECOGIDO: Sage lo ha leído (el fichero está en \Historico\).
- *  - REVISAR: el fichero ha desaparecido sin llegar a \Historico\ (¿Sage lo rechazó?). Lo revisa Larokifarm.
+ * Estados de un pedido: los del envío a Sage (ver common/envio-sage.ts) más
+ * SIN_SERVICIO: no se podía servir ninguna línea, así que no se generó fichero.
  *
- * ENVIANDO y EN_CARPETA cuentan como unidades "pendientes": se restan del stock de Sage.
+ * ENVIANDO y EN_CARPETA cuentan como unidades "pendientes": se restan del stock de Sage
+ * (Sage aún no las ha descontado porque todavía no ha importado el pedido).
  */
-export type EstadoPedido = 'SIN_SERVICIO' | 'ENVIANDO' | 'EN_CARPETA' | 'RECOGIDO' | 'REVISAR';
+export type EstadoPedido = EstadoEnvio | 'SIN_SERVICIO';
 export const ESTADOS_PENDIENTES: readonly EstadoPedido[] = ['ENVIANDO', 'EN_CARPETA'];
 
 export interface PedidoGuardado {
@@ -59,19 +58,9 @@ const LINEAS_POR_TANDA = 150;
 export class PedidosSqlRepository implements PedidosRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** Formato LKyyyymmddNNNN (ej. LK202611250001). Se llama dentro del Mutex de pedidos. */
-  async siguienteNumero(fecha: Date): Promise<string> {
-    const dos = (n: number) => String(n).padStart(2, '0');
-    const prefijo = `LK${fecha.getFullYear()}${dos(fecha.getMonth() + 1)}${dos(fecha.getDate())}`;
-    const fila = await this.db
-      .selectFrom('pedidos')
-      .select((eb) => eb.fn.max('numero_pedido').as('ultimo'))
-      .where('numero_pedido', 'like', `${prefijo}%`)
-      .executeTakeFirst();
-    const ultimo = fila?.ultimo ? Number(fila.ultimo.slice(prefijo.length)) : 0;
-    // El MAX compara texto: a partir de 10000 la numeración dejaría de ser fiable.
-    if (ultimo >= 9999) throw new Error(`Se ha alcanzado el máximo de 9999 pedidos del día ${prefijo}`);
-    return `${prefijo}${String(ultimo + 1).padStart(4, '0')}`;
+  /** LKyyyymmddNNNN (ej. LK202611250001). Ver db/numeracion.ts. */
+  siguienteNumero(fecha: Date): Promise<string> {
+    return siguienteNumeroDelDia(this.db, 'pedido', fecha);
   }
 
   async buscarPorOrigen(codigoCliente: string, numeroPedidoOrigen: string): Promise<PedidoGuardado | null> {

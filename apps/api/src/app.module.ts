@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogoModule } from './catalogo/catalogo.module.js';
 import { env } from './config/env.js';
 import { DbModule } from './db/db.module.js';
+import { DevolucionesModule } from './devoluciones/devoluciones.module.js';
 import { PedidosModule } from './pedidos/pedidos.module.js';
 import { SageModule } from './sage/sage.module.js';
 import { SaludController } from './salud/salud.controller.js';
@@ -18,7 +19,7 @@ function webEstatica(): DynamicModule[] {
 }
 
 @Module({
-  imports: [...webEstatica(), DbModule, SageModule, AuthModule, PedidosModule, CatalogoModule],
+  imports: [...webEstatica(), DbModule, SageModule, AuthModule, PedidosModule, DevolucionesModule, CatalogoModule],
   controllers: [SaludController],
 })
 export class AppModule {}

@@ -10,7 +10,7 @@ function pedido(numeroPedido: string, estado: EstadoPedido, extra: Partial<Pedid
     numeroPedidoOrigen: numeroPedido.slice(-6),
     fechaPedido: '2026-11-25T09:00:00.000Z',
     estado,
-    fichero: `PED_${numeroPedido}.csv`,
+    fichero: `PED_${numeroPedido}.txt`,
     lineas: [{ orden: 1, codigoArticulo: 'A', cantidad: 5, cantidadFalta: 1 }],
     ...extra,
   };

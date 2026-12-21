@@ -8,12 +8,12 @@ Duración: unos 15 minutos.
 ## Preparación (5 min antes)
 
 ```bash
-pnpm build && pnpm start          # API + web en http://localhost:3000
+pnpm build && pnpm start          # API + web en http://localhost:3100
 ```
 
 Ten abiertos:
 
-1. El navegador con la web en `http://localhost:3000` (usuario `laguna`).
+1. El navegador con la web en `http://localhost:3100` (usuario `laguna`).
 2. Una terminal grande con fuente grande.
 3. El PDF `docs/fedicom/Fedicom-3.4.14.pdf` en la **página 22** (5.3.1 Creación de un pedido).
 
@@ -70,7 +70,7 @@ Abre `apps/api/tmp/fedicomv3/`: ahí está el fichero del pedido. En producción
 ## Notas
 
 - Opciones del script: `node scripts/demo-fedicom.mjs [URL] [usuario] [contraseña]`.
-  Por defecto: `http://localhost:3000 laguna demo1234`. Con `--seguido` no se para entre pasos.
+  Por defecto: `http://localhost:3100 laguna demo1234`. Con `--seguido` no se para entre pasos.
 - Cada ejecución crea un pedido nuevo de prueba en la BD local y en la carpeta.
 - Los artículos `650001`–`650003` son los del CSV de ejemplo (`SAGE_MODO=csv`). Con Sage real,
   cambia los códigos del script por artículos reales.

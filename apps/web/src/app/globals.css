@@ -1,38 +1,146 @@
 @import "tailwindcss";
 
-/* Tokens de diseño. Ajustar a la marca de Larokifarm cuando se tenga. */
-@theme inline {
-  --color-marca-50: #eef7f3;
-  --color-marca-100: #d5ede2;
-  --color-marca-200: #a9d9c3;
-  --color-marca-500: #1f8a5b;
-  --color-marca-600: #18724b;
-  --color-marca-700: #135a3b;
-  --color-marca-800: #0f4a31;
-  --color-marca-900: #0b3825;
-  --font-sans: var(--fuente-inter), ui-sans-serif, system-ui, sans-serif;
+/*
+ * Identidad de Larokifarm (misma que su backoffice: apps/backoffice/src/app/globals.css del repo larokifarm).
+ * Azul Larokifarm, tinta azul-pizarra, Gilroy para el texto y Geist Mono para códigos y cifras.
+ */
+@theme {
+  /* Fondos */
+  --color-bg: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef3f9;
+  --color-surface-sunken: #e4ecf4;
+
+  /* Tinta (contraste AA/AAA) */
+  --color-ink: #0b1829;
+  --color-ink-2: #1b2a44;
+  --color-muted: #5b6b82;
+  --color-hairline: #dae3ee;
+  --color-hairline-strong: #bfcddd;
+  /* Borde de campos: 3,1:1 sobre blanco (WCAG 1.4.11) */
+  --color-control: #8294ab;
+
+  /* Azul Larokifarm */
+  --color-accent: #1265b5;
+  --color-accent-hover: #0d5397;
+  --color-accent-ink: #0a4576;
+  --color-accent-soft: #e3eefa;
+  --color-accent-tint: rgb(18 101 181 / 0.12);
+
+  /* Estados */
+  --color-ok: #147a38; /* ≥ 4,5:1 también sobre accent-soft (filas en el pedido) */
+  --color-ok-soft: #dcfce7;
+  --color-error: #b91c1c;
+  --color-error-soft: #fee2e2;
+  --color-aviso: #92400e;
+  --color-aviso-soft: #fef3c7;
+
+  /* Sombras suaves con tinte azul (mismas que el backoffice) */
+  --shadow-suave: 0 1px 2px rgb(11 24 41 / 0.04), 0 2px 8px rgb(11 24 41 / 0.04);
+  --shadow-elevada: 0 1px 2px rgb(11 24 41 / 0.05), 0 8px 24px -6px rgb(11 24 41 / 0.1);
+  --shadow-flotante: 0 2px 4px rgb(11 24 41 / 0.05), 0 20px 40px -12px rgb(11 24 41 / 0.14);
+
+  --font-sans: var(--fuente-gilroy), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "SF Mono", ui-monospace, monospace;
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+    /*
+     * La cabecera y el buscador (≈ 150 px) y la barra «Ver pedido» de abajo (móvil) son fijos: al moverse con Tab,
+     * el navegador deja el elemento enfocado fuera de ellas (WCAG 2.4.11).
+     */
+    scroll-padding-top: 10rem;
+    scroll-padding-bottom: 5.5rem;
+  }
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-bottom: 1rem;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    letter-spacing: -0.003em;
+    color: var(--color-ink);
+    background-color: var(--color-bg);
+    background-image:
+      radial-gradient(1200px 600px at 100% -10%, rgb(18 101 181 / 0.05), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgb(54 160 218 / 0.04), transparent 60%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.018em;
+  }
+
   /* Tailwind 4 ya no pone cursor de mano en los botones. */
   button:not(:disabled),
   [role="button"],
-  summary {
+  summary,
+  label:has(input[type="checkbox"]) {
     cursor: pointer;
   }
 
   /* Foco visible y coherente en toda la app (teclado). */
   :focus-visible {
-    outline: 2px solid var(--color-marca-600);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
-  /* Los números no "bailan" al cambiar (precios, cantidades). */
+  /*
+   * Alto contraste (forced-colors): fondos y box-shadow desaparecen. Se devuelven bordes, estado
+   * del interruptor, del filtro pulsado y de la pestaña activa con colores del sistema.
+   */
+  @media (forced-colors: active) {
+    button:not([role="switch"]) {
+      border: 1px solid ButtonText;
+    }
+    [role="switch"] > span {
+      forced-color-adjust: none;
+      border: 2px solid ButtonText;
+      background: Canvas;
+    }
+    [role="switch"] > span > span {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
+    [role="switch"][aria-checked="true"] > span {
+      background: Highlight;
+    }
+    [role="switch"][aria-checked="true"] > span > span {
+      background: HighlightText;
+    }
+    [aria-pressed="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    [aria-current="page"] {
+      text-decoration: underline 2px;
+      text-underline-offset: 8px;
+    }
+  }
+  @media (max-height: 500px) {
+    /* En horizontal en móvil la barra de búsqueda y la cabecera de la tabla dejan de ser fijas. */
+    html {
+      scroll-padding-top: 4.5rem;
+    }
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-ink);
+  }
+
+  /* Cifras (precios, cantidades): sin «bailar» al cambiar. Los códigos además van en mono (font-mono). */
   .cifras {
     font-variant-numeric: tabular-nums;
   }
-}
-
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
 }

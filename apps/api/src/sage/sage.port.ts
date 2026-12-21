@@ -16,13 +16,77 @@ export interface ArticuloSage {
   stockDisponible: number;
 }
 
+/** Línea de un albarán servido a una farmacia (sin precios ni costes). */
+export interface LineaAlbaranSage {
+  /** Número de línea en el albarán (Orden en Sage): FEDICOM «ordenLineaAlbaran». */
+  ordenLinea: number;
+  codigoArticulo: string;
+  descripcion: string;
+  /** Unidades servidas en esa línea. */
+  unidades: number;
+}
+
+/** Albarán de una farmacia. `numeroAlbaran` es «Serie/Número» (ej. Conc/12360), o solo el número si no tiene serie. */
+export interface AlbaranSage {
+  numeroAlbaran: string;
+  /** dd/MM/yyyy */
+  fechaAlbaran: string;
+  /** Pedido de Sage del que sale el albarán («Serie/Número», ej. Conc/12586). */
+  numeroPedido: string | null;
+  /** Referencia de la farmacia en el pedido (SuPedido); suele ir vacía. */
+  suPedido: string | null;
+  lineas: LineaAlbaranSage[];
+}
+
+export interface AlbaranResumen {
+  numeroAlbaran: string;
+  /** dd/MM/yyyy */
+  fechaAlbaran: string;
+  numeroPedido: string | null;
+  suPedido: string | null;
+  lineas: number;
+  unidades: number;
+}
+
+/** SOLO PRUEBAS: el albarán con TODAS sus columnas (sin las privadas), tal como está en Sage. */
+export interface AlbaranEnBruto {
+  cabecera: Record<string, unknown>;
+  lineas: Record<string, unknown>[];
+  /** Cuántas columnas se han ocultado por ser privadas (costes, márgenes…). */
+  columnasOcultas: number;
+}
+
 export interface SagePort {
   /** Busca por texto en descripción o código. Máximo `limite` resultados. */
   buscarArticulos(texto: string, limite: number): Promise<ArticuloSage[]>;
   /** Devuelve los artículos pedidos por código (los que no existan no aparecen en el resultado). */
   articulosPorCodigo(codigos: string[]): Promise<Map<string, ArticuloSage>>;
+  /**
+   * Albaranes de la farmacia desde `desde` (yyyy-mm-dd), más recientes primero. Sin abonos ni series de devolución.
+   * `buscar` (opcional): número de albarán o de pedido, o código / parte del nombre de un artículo que venga en él.
+   */
+  albaranesCliente(codigoCliente: string, desde: string, buscar?: string): Promise<AlbaranResumen[]>;
+  /** Un albarán de la farmacia con sus líneas servidas, o null si no existe (o es de otra farmacia). */
+  albaran(codigoCliente: string, numeroAlbaran: string, fechaAlbaran: string): Promise<AlbaranSage | null>;
+  /** SOLO PRUEBAS (MOSTRAR_DATOS_SAGE): todas las columnas del albarán y sus líneas, sin las privadas. */
+  albaranEnBruto(codigoCliente: string, numeroAlbaran: string, fechaAlbaran: string): Promise<AlbaranEnBruto | null>;
   /** Comprueba la conexión (para /api/salud). */
   comprobarConexion(): Promise<boolean>;
 }
 
 export const SAGE_PORT = Symbol('SAGE_PORT');
+
+/** «Conc/12360» → { serie: 'Conc', numero: 12360 }; «12360» → { serie: null, numero: 12360 }. null si no es válido. */
+export function partirNumeroAlbaran(numeroAlbaran: string): { serie: string | null; numero: number } | null {
+  const m = /^(?:(.{1,10})\/)?(\d{1,10})$/.exec(numeroAlbaran.trim());
+  return m ? { serie: m[1] ?? null, numero: Number(m[2]) } : null;
+}
+
+export const unirNumeroAlbaran = (serie: string, numero: number) => (serie.trim() ? `${serie.trim()}/${numero}` : String(numero));
+
+/** Número de pedido de Sage como texto («Conc/12586»); null si el albarán no viene de un pedido. */
+export const unirNumeroPedido = (serie: string | null, numero: number | null) =>
+  numero ? unirNumeroAlbaran(serie ?? '', numero) : null;
+
+/** SuPedido sin espacios; null si va vacío. */
+export const limpiarSuPedido = (v: string | null) => (v?.trim() ? v.trim() : null);

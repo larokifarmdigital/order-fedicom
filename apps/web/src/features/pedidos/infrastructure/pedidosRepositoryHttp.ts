@@ -22,6 +22,8 @@ export const pedidoSchema = z.object({
   /** Incidencias de cabecera: PED-ERR-008 (ya se había recibido) o PED-WARN-001 (pendiente de confirmar). */
   incidencias: z.array(incidencia).optional(),
   estado: z.enum(['SIN_SERVICIO', 'ENVIANDO', 'EN_CARPETA', 'RECOGIDO', 'REVISAR']).optional(),
+  /** Solo en el historial del admin: nombre de la farmacia del pedido. */
+  farmacia: z.string().optional(),
 });
 export type PedidoRespuesta = z.infer<typeof pedidoSchema>;
 
@@ -32,7 +34,7 @@ export async function crearPedido(pedido: Pedido): Promise<PedidoRespuesta> {
 }
 
 /** Propio — GET /pedidos (historial) */
-export async function historialPedidos(): Promise<PedidoRespuesta[]> {
-  const { data } = await privateApi.get('/pedidos', { params: { limite: 50 } });
+export async function historialPedidos(limite = 50): Promise<PedidoRespuesta[]> {
+  const { data } = await privateApi.get('/pedidos', { params: { limite } });
   return z.array(pedidoSchema).parse(data);
 }

@@ -8,7 +8,7 @@
  *
  * Uso:
  *   node scripts/demo-fedicom.mjs [URL] [usuario] [contraseña]
- *   (por defecto http://localhost:3000, laguna, demo1234)
+ *   (por defecto http://localhost:3100, laguna, demo1234)
  *
  * Pulsa Intro entre paso y paso para ir explicándolo. Con --seguido no espera.
  */
@@ -16,7 +16,7 @@ import { createInterface } from 'node:readline/promises';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const seguido = process.argv.includes('--seguido') || !process.stdin.isTTY;
-const BASE = (args[0] ?? 'http://localhost:3000').replace(/\/$/, '');
+const BASE = (args[0] ?? 'http://localhost:3100').replace(/\/$/, '');
 const USUARIO = args[1] ?? 'laguna';
 const PASSWORD = args[2] ?? 'demo1234';
 const OTRO_USUARIO = USUARIO === 'torrents' ? 'laguna' : 'torrents';

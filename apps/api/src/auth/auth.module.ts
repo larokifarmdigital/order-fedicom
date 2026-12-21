@@ -16,6 +16,6 @@ import { USUARIOS_REPOSITORY, UsuariosJsonRepository } from './usuarios.reposito
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtGuard, AdminGuard, { provide: USUARIOS_REPOSITORY, useClass: UsuariosJsonRepository }],
-  exports: [JwtModule, JwtGuard, AdminGuard],
+  exports: [JwtModule, JwtGuard, AdminGuard, USUARIOS_REPOSITORY],
 })
 export class AuthModule {}

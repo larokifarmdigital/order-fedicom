@@ -11,6 +11,7 @@ out/
 .env
 .env.*
 !.env.example
+!apps/web/.env.production
 apps/api/data/usuarios.json
 apps/api/data/pedidos.json
 apps/api/data/*.sqlite*

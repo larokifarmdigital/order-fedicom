@@ -7,9 +7,10 @@ import type { SesionToken } from '../auth/auth.service.js';
 import { TiempoAgotadoError } from '../common/tiempo-limite.js';
 import { abrirSqlite, migrar, type Db } from '../db/conexion.js';
 import type { SagePort } from '../sage/sage.port.js';
-import { FicheroPedidoCsvWriter } from './fichero-pedido.writer.js';
+import { FicheroPedidoTxtWriter } from './fichero-pedido.writer.js';
 import { PedidosSqlRepository } from './pedidos.repository.js';
 import { PedidosService } from './pedidos.service.js';
+import type { UsuariosRepository } from '../auth/usuarios.repository.js';
 
 const laguna: SesionToken = { sub: 'laguna', codigoCliente: '430000001', nombre: 'Laguna', rol: 'farmacia' };
 
@@ -25,6 +26,9 @@ function sageFalso(stock: Record<string, number>): SagePort {
             { codigoArticulo: c, descripcion: `Artículo ${c}`, familia: null, precioVenta: 2.5, pvp: 4, stockDisponible: stock[c] },
           ]),
       ),
+    albaranesCliente: async () => [],
+    albaran: async () => null,
+    albaranEnBruto: async () => null,
     comprobarConexion: async () => true,
   };
 }
@@ -51,7 +55,7 @@ describe('PedidosService.crear', () => {
   let db: Db;
   let repo: PedidosSqlRepository;
   let dir: string;
-  let writer: FicheroPedidoCsvWriter;
+  let writer: FicheroPedidoTxtWriter;
 
   const servicio = (stock: Record<string, number>) => new PedidosService(sageFalso(stock), repo, writer);
   const ficheros = async () => (await readdir(dir)).filter((f) => f.startsWith('PED_'));
@@ -62,7 +66,7 @@ describe('PedidosService.crear', () => {
     repo = new PedidosSqlRepository(db);
     dir = await mkdtemp(join(tmpdir(), 'lk-pedidos-'));
     await mkdir(join(dir, 'Historico'));
-    writer = new FicheroPedidoCsvWriter({ dir, historicoDir: join(dir, 'Historico'), tiempoLimiteMs: 2000 });
+    writer = new FicheroPedidoTxtWriter({ dir, historicoDir: join(dir, 'Historico'), tiempoLimiteMs: 2000 });
   });
 
   afterEach(async () => {
@@ -75,7 +79,7 @@ describe('PedidosService.crear', () => {
 
     expect(status).toBe(201);
     expect(pedido.lineas[0]).toMatchObject({ cantidad: 2, cantidadFalta: 0, precio: 2.5 });
-    expect(await ficheros()).toEqual([`PED_${pedido.numeroPedido}.csv`]);
+    expect(await ficheros()).toEqual([`PED_${pedido.numeroPedido}.txt`]);
     expect((await repo.buscar(pedido.numeroPedido!))?.estado).toBe('EN_CARPETA');
   });
 
@@ -84,7 +88,7 @@ describe('PedidosService.crear', () => {
 
     expect(pedido.lineas[0].cantidadFalta).toBe(2);
     expect(pedido.lineas[0].incidencias?.map((i) => i.codigo)).toEqual(['LIN-PED-WARN-001']);
-    const filas = (await readFile(join(dir, `PED_${pedido.numeroPedido}.csv`), 'utf8')).trim().split('\r\n');
+    const filas = (await readFile(join(dir, `PED_${pedido.numeroPedido}.txt`), 'utf8')).trim().split('\r\n');
     // Cabecera + 1 línea; la cantidad es la servida (3), no la pedida (5).
     expect(filas).toHaveLength(2);
     expect(filas[1].split(';')[6]).toBe('3');
@@ -228,7 +232,7 @@ describe('PedidosService: consultar e historial (cada farmacia solo ve lo suyo)'
     db = abrirSqlite(':memory:');
     await migrar(db);
     dir = await mkdtemp(join(tmpdir(), 'lk-consulta-'));
-    const writer = new FicheroPedidoCsvWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 });
+    const writer = new FicheroPedidoTxtWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 });
     s = new PedidosService(sageFalso({ A: 100 }), new PedidosSqlRepository(db), writer);
   });
 
@@ -253,5 +257,24 @@ describe('PedidosService: consultar e historial (cada farmacia solo ve lo suyo)'
     expect((await s.historial(laguna)).map((p) => p.codigoCliente)).toEqual(['430000001']);
     expect((await s.historial(torrents)).map((p) => p.codigoCliente)).toEqual(['430000002']);
     expect(await s.historial(admin)).toHaveLength(2);
+  });
+
+  it('historial del admin: cada pedido lleva el nombre de su farmacia (la farmacia no lo necesita)', async () => {
+    const usuarios: UsuariosRepository = {
+      buscar: async () => null,
+      listar: async () => [
+        { user: 'laguna', passwordHash: 'x'.repeat(20), codigoCliente: '430000001', nombre: 'Farmacia Laguna', rol: 'farmacia', activo: true },
+        { user: 'admin', passwordHash: 'x'.repeat(20), codigoCliente: 'LAROKIFARM', nombre: 'Admin', rol: 'admin', activo: true },
+      ],
+    };
+    const writer = new FicheroPedidoTxtWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 });
+    const conNombres = new PedidosService(sageFalso({ A: 100 }), new PedidosSqlRepository(db), writer, usuarios);
+    await conNombres.crear(entrada('O1', [{ codigoArticulo: 'A', cantidad: 1 }]), laguna);
+    await conNombres.crear({ ...entrada('O2', [{ codigoArticulo: 'A', cantidad: 1 }]), codigoCliente: torrents.codigoCliente }, torrents);
+
+    const lista = await conNombres.historial(admin);
+    // Torrents no está en la lista de usuarios: se muestra su código.
+    expect(lista.map((p) => ('farmacia' in p ? p.farmacia : undefined)).sort()).toEqual(['430000002', 'Farmacia Laguna']);
+    expect(await conNombres.historial(laguna)).toEqual([expect.not.objectContaining({ farmacia: expect.anything() })]);
   });
 });

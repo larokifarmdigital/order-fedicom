@@ -7,9 +7,9 @@ import { z } from 'zod';
  */
 const esquema = z
   .object({
-    PORT: z.coerce.number().int().default(3000),
+    PORT: z.coerce.number().int().default(3100),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-    // Fechas FEDICOM y numeración LKyyyymmdd en hora de España, sea cual sea la zona de la VM.
+    // Fechas FEDICOM y numeración diaria (LK…, DV…) en hora de España, sea cual sea la zona de la VM.
     TZ: z.string().default('Europe/Madrid'),
     CORS_ORIGIN: z.string().optional().default(''),
     WEB_DIR: z.string().optional().default(''),
@@ -39,11 +39,28 @@ const esquema = z
 
     DB_FICHERO: z.string().default('./data/pedidos.sqlite'),
 
-    PEDIDOS_DIR: z.string().default('./tmp/fedicomv3'),
+    PEDIDOS_DIR: z.string().default('./tmp/orders'),
     // Vacío = no se comprueba el histórico (lo que desaparece de la carpeta se da por recogido).
-    PEDIDOS_HISTORICO_DIR: z.string().default('./tmp/fedicomv3/Historico'),
+    PEDIDOS_HISTORICO_DIR: z.string().default('./tmp/orders/History'),
     PEDIDOS_COMPROBAR_SEG: z.coerce.number().int().min(5).default(30),
     PEDIDOS_TIEMPO_LIMITE_MS: z.coerce.number().int().min(1000).default(10_000),
+
+    // Devoluciones (FEDICOM 5.4): misma mecánica que los pedidos, en su propia carpeta.
+    DEVOLUCIONES_DIR: z.string().default('./tmp/returns'),
+    DEVOLUCIONES_HISTORICO_DIR: z.string().default('./tmp/returns/History'),
+    // Días desde la fecha del albarán en los que se admite devolver (LIN-DEV-ERR-006). A confirmar con el cliente.
+    DEVOLUCIONES_PLAZO_DIAS: z.coerce.number().int().min(1).max(365).default(30),
+    // SOLO PRUEBAS: permite ver todas las columnas de un albarán de Sage. En producción, false.
+    // Aun activo, nunca se envían costes ni márgenes (ver sage/columnas-privadas.ts).
+    MOSTRAR_DATOS_SAGE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    // Series de albarán que no se pueden devolver (abonos/devoluciones de Sage), separadas por comas.
+    SAGE_SERIES_SIN_DEVOLUCION: z
+      .string()
+      .default('DEV')
+      .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean)),
   })
   .superRefine((v, ctx) => {
     if (v.SAGE_MODO === 'sql') {

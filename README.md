@@ -30,7 +30,7 @@ pnpm dev
 ```
 
 - Web: http://localhost:3001
-- API: http://localhost:3000/api/salud
+- API: http://localhost:3100/api/salud
 
 Usuarios de ejemplo (contraseña `demo1234`, **cámbiala antes de producción**):
 `laguna`, `torrents`, `broggi`, `chamarro` y `admin`.
@@ -43,7 +43,7 @@ En `apps/api/.env`:
 - `SAGE_MODO=sql` → usa SQL Server real. Solo desde la oficina. Rellena `SAGE_HOST`, `SAGE_USER`, `SAGE_PASSWORD`.
   Si la consulta falla por el servidor enlazado, cambia `SAGE_PREFIJO_TABLAS` de `SQLMURANO.Sage.dbo` a `Sage.dbo`.
 
-Comprueba la conexión en http://localhost:3000/api/salud (`"conectado": true`).
+Comprueba la conexión en http://localhost:3100/api/salud (`"conectado": true`).
 
 ## Crear usuarios
 
@@ -57,11 +57,11 @@ Copia el resultado en `apps/api/data/usuarios.json`.
 
 ```bash
 # Login (FEDICOM 5.1)
-curl -X POST localhost:3000/api/authenticate -H 'Content-Type: application/json' \
+curl -X POST localhost:3100/api/authenticate -H 'Content-Type: application/json' \
   -d '{"user":"laguna","password":"demo1234"}'
 
 # Pedido (FEDICOM 5.3)
-curl -X POST localhost:3000/api/pedidos -H "Authorization: Bearer <TOKEN>" -H 'Content-Type: application/json' \
+curl -X POST localhost:3100/api/pedidos -H "Authorization: Bearer <TOKEN>" -H 'Content-Type: application/json' \
   -d '{"codigoCliente":"430000001","numeroPedidoOrigen":"PRUEBA01","lineas":[{"codigoArticulo":"650001","cantidad":2}]}'
 ```
 
@@ -76,5 +76,6 @@ pnpm build          # genera apps/api/dist y apps/web/out
 pnpm start          # NestJS sirve la web y la API en el mismo puerto
 ```
 
-En producción, `apps/web/.env.local` debe tener `NEXT_PUBLIC_API_URL=/api`, y `apps/api/.env` las rutas reales
-(`PEDIDOS_DIR=\\WMSLAROKIFARM\Fedicomv3`, certificados HTTPS, `PORT=443`). Guía detallada: pendiente (ver `docs/pendientes.md`).
+Instalación paso a paso en la máquina virtual Windows: **`docs/instalacion-vm.md`**.
+`pnpm preparar` crea en el Escritorio `LarokifarmOrders` (`Orders`, `Orders/History`, `Orders/Errors`, `Data`) y `apps/api/.env`.
+La web de producción llama a `/api` (`apps/web/.env.production`).

@@ -1,26 +1,23 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { TiempoAgotadoError } from '../common/tiempo-limite.js';
+import { resolve } from 'node:path';
+import { crearCarpetas } from '../common/carpeta-sage.js';
+import { vigilarFicheros } from '../common/envio-sage.js';
+import { mensaje } from '../common/errores.js';
 import { env } from '../config/env.js';
-import { FICHERO_PEDIDO_WRITER, type FicheroPedidoWriter, type UbicacionFichero } from './fichero-pedido.writer.js';
-import { PEDIDOS_REPOSITORY, type EstadoPedido, type PedidoEnvio, type PedidosRepository } from './pedidos.repository.js';
+import { FICHERO_PEDIDO_WRITER, type FicheroPedidoWriter } from './fichero-pedido.writer.js';
+import { PEDIDOS_REPOSITORY, type PedidosRepository } from './pedidos.repository.js';
 
-/** Tiempo que se espera a un pedido ENVIANDO cuyo fichero no aparece antes de marcarlo REVISAR. */
-export const MARGEN_ENVIANDO_MS = 5 * 60_000;
+export { MARGEN_ENVIANDO_MS } from '../common/envio-sage.js';
 
 /**
- * Cada PEDIDOS_COMPROBAR_SEG segundos mira qué ha pasado con los ficheros de los pedidos:
- *  - Está en la carpeta → EN_CARPETA (confirma un ENVIANDO; recupera un REVISAR cuyo fichero aparece).
- *  - Está en \Historico\ → RECOGIDO: sus unidades dejan de restarse (Sage ya las descuenta).
- *  - No está en ningún sitio → REVISAR.
- * Un ENVIANDO solo cambia a RECOGIDO/REVISAR tras MARGEN_ENVIANDO_MS: su escritura puede seguir en curso.
- * Si la carpeta no responde, no se cambia nada.
- *
- * ⚠️ PENDIENTE de confirmar con el cliente quién mueve el fichero a \Historico\ y si conserva el nombre.
+ * Vigilante de pedidos: cada PEDIDOS_COMPROBAR_SEG segundos mira dónde están los ficheros PED_….txt
+ * y avanza el estado de cada pedido (ver el esquema de estados en common/envio-sage.ts).
  */
 @Injectable()
 export class RecogidaSageWatcher implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('RecogidaSage');
   private timer: NodeJS.Timeout | null = null;
+  /** Si una vuelta tarda más que el intervalo, no se solapa con la siguiente. */
   private comprobando = false;
 
   constructor(
@@ -29,6 +26,15 @@ export class RecogidaSageWatcher implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    // Se crea también el histórico: si no existe, ubicarFichero falla y los pedidos no avanzan de estado.
+    void crearCarpetas(
+      {
+        dir: resolve(env.PEDIDOS_DIR),
+        historicoDir: env.PEDIDOS_HISTORICO_DIR ? resolve(env.PEDIDOS_HISTORICO_DIR) : '',
+        tiempoLimiteMs: env.PEDIDOS_TIEMPO_LIMITE_MS,
+      },
+      (m) => this.logger.warn(m),
+    );
     this.timer = setInterval(() => void this.comprobar(), env.PEDIDOS_COMPROBAR_SEG * 1000);
   }
 
@@ -37,41 +43,27 @@ export class RecogidaSageWatcher implements OnModuleInit, OnModuleDestroy {
   }
 
   async comprobar(ahora = new Date()): Promise<void> {
-    // Si una comprobación tarda más que el intervalo, no se solapa con la siguiente.
     if (this.comprobando) return;
     this.comprobando = true;
     try {
-      for (const p of await this.repo.listarPorEstados(['ENVIANDO', 'EN_CARPETA', 'REVISAR'])) {
-        if (!p.fichero) continue;
-        try {
-          const nuevo = siguienteEstado(p, await this.fichero.ubicar(p.fichero), ahora);
-          if (!nuevo || nuevo === p.estado) continue;
-          await this.repo.actualizarEstado(p.numeroPedido, nuevo);
-          const texto = `Pedido ${p.numeroPedido}: ${p.estado} → ${nuevo}`;
-          if (nuevo === 'REVISAR') this.logger.error(`${texto}. El fichero ${p.fichero} no está ni en la carpeta ni en Historico.`);
-          else this.logger.log(texto);
-        } catch (e) {
-          // Un pedido con problemas no bloquea a los demás. Si la carpeta no responde, se deja para la próxima vuelta.
-          this.logger.error(`Pedido ${p.numeroPedido}: error comprobando su fichero: ${mensaje(e)}`);
-          if (e instanceof TiempoAgotadoError) break;
-        }
-      }
+      await vigilarFicheros({
+        pendientes: async () =>
+          (await this.repo.listarPorEstados(['ENVIANDO', 'EN_CARPETA', 'REVISAR'])).map((p) => ({
+            numero: p.numeroPedido,
+            fichero: p.fichero,
+            estado: p.estado,
+            fecha: p.fechaPedido,
+          })),
+        ubicar: (f) => this.fichero.ubicar(f),
+        actualizar: (numero, estado) => this.repo.actualizarEstado(numero, estado),
+        logger: this.logger,
+        nombre: 'Pedido',
+        ahora,
+      });
     } catch (e) {
-      this.logger.error(`Error comprobando la carpeta: ${mensaje(e)}`);
+      this.logger.error(`Error comprobando la carpeta de pedidos: ${mensaje(e)}`);
     } finally {
       this.comprobando = false;
     }
   }
-}
-
-/** Decide el nuevo estado de un pedido según dónde esté su fichero. null = no cambiar. */
-export function siguienteEstado(p: PedidoEnvio, donde: UbicacionFichero, ahora: Date): EstadoPedido | null {
-  if (donde === 'carpeta') return 'EN_CARPETA';
-  // Sin histórico configurado, "no está en la carpeta" se da por recogido: a un ENVIANDO hay que darle margen.
-  if (p.estado === 'ENVIANDO' && ahora.getTime() - new Date(p.fechaPedido).getTime() < MARGEN_ENVIANDO_MS) return null;
-  return donde === 'historico' ? 'RECOGIDO' : 'REVISAR';
-}
-
-function mensaje(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }

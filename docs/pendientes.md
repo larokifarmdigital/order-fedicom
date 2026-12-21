@@ -9,16 +9,16 @@
 - [x] No hay Sage de pruebas: las primeras pruebas reales serán pedidos pequeños, avisando al almacén.
 - [ ] Conservar el nombre del fichero al moverlo a `\Historico\` y usar `\Errores\` para los rechazados (pedido en el documento de formato).
 - [ ] Mensaje del cliente cortado: "la información que pongas en el fichero de comunicación, pued…".
-- [ ] Qué significan las descripciones con `!!!` y si existe un campo de baja en Sage para filtrar artículos.
-- [ ] Cómo entran las **devoluciones** en Sage (¿también por fichero?).
+- [ ] Qué significan las descripciones con `!!!` y si existe un campo de baja en Sage para filtrar artículos. Ver `docs/articulos-ocultos.md` (101 ocultos, 19 con stock y precio 0).
+- [ ] Cómo entran las **devoluciones** en Sage: propuesta de fichero en `docs/formato-fichero-devolucion.md` (preguntas en su apartado 8: plazo de 30 días, motivos, revisión, número de abono).
 - [ ] Confirmar que los códigos 430000001… son los que van en el fichero de pedido.
 
 ## Infraestructura (Rafa)
 
-- [ ] Máquina virtual **Linux** (la crean Rafa o Juan Carlos): 2 vCPU, 4–8 GB RAM, 40–60 GB disco, IP interna fija, accesible por la VPN.
-- [ ] Contraseña del usuario SQL `PIVOT` (Pedro la pasa por WhatsApp; nunca en Git).
-- [ ] Acceso AnyDesk a la VM.
-- [ ] Acceso desde la VM a SQL Server (192.168.71.102) y a `\\WMSLAROKIFARM\Fedicomv3\` con permiso de escritura.
+- [x] VM: el cliente dice usar la VM existente (Windows 10 Pro, 8 GB, en el servidor local, con sus automatizaciones). Entrar por Escritorio remoto y **desconectar, nunca cerrar sesión**. SQL Server accesible desde ella.
+- [x] Contraseña de PIVOT en `.env`; conexión a Sage real probada desde el Mac (prefijo `Sage.dbo`).
+- [ ] Pedir al cliente que **PIVOT sea de solo lectura en SQL Server** (solo `SELECT`).
+- [ ] **Carpeta compartida** en WMSLAROKIFARM con escritura para el usuario `Aramersa` de la VM: pedida a Joan Carles por correo (que la cree y pase la ruta). Mientras tanto, carpeta provisional `Escritorio\LarokifarmOrders\Orders` (`pnpm preparar`).
 - [ ] Puerto 443 accesible desde la VPN de las farmacias.
 - [ ] Registros DNS en cdmon: `pedidos.larokifarm.es` → IP interna + CNAME para validación ACME.
 
@@ -28,7 +28,8 @@
 - [ ] Pasar los usuarios a la BD propia (con el panel de administración, F6). Hoy siguen en `data/usuarios.json`.
 - [ ] Decidir si la BD propia se queda en SQLite o pasa a una base nueva en el SQL Server (cuando exista la VM).
 - [ ] Writer del fichero con el formato real.
-- [ ] Devoluciones (FEDICOM 5.4): API + pantallas. Requiere `numeroAlbaran` y `fechaAlbaran` (la farmacia debe conocerlos).
+- [x] Devoluciones (FEDICOM 5.4): API (`POST/GET /api/devoluciones`, 201/206 con líneas rechazadas) + pantallas «Devoluciones» y «Nueva devolución». La farmacia elige el albarán de una lista leída de Sage (búsqueda por nº o artículo); no tiene que saber el número.
+- [ ] Estado «Abonada» con el número de abono, cuando Sage guarde nuestro `numeroDevolucion` (pregunta 5 del formato de devolución).
 - [ ] Panel de administración: farmacias y usuarios, pedidos con su estado, errores, estado de conexión con Sage y carpeta.
 - [ ] PWA: manifest, service worker, cola de pedidos sin conexión (necesita HTTPS).
 - [ ] Endpoint de versiones (FEDICOM 5.2).
@@ -36,7 +37,13 @@
 - [x] Limitar intentos de login: 5 fallos seguidos → 15 min bloqueado (429). En memoria.
 - [x] Tests de la lógica de pedidos: faltas, pendientes, duplicados, concurrencia, fallos de carpeta (`pnpm test`). F1.
 - [ ] Tests de contrato FEDICOM con los ejemplos del PDF.
-- [ ] Guía de instalación en Linux: `systemd`, montaje CIFS de la carpeta de Sage, HTTPS, script de despliegue (pull, build, reiniciar).
+- [x] Guía de instalación en la VM Windows: `docs/instalacion-vm.md` (`pnpm preparar`).
+- [ ] Servicio de Windows (NSSM) para que arranque sola tras un reinicio.
+
+## Más adelante
+
+- [ ] Propuesta de llevar los pedidos al backoffice (Vercel + Auth.js) con Cloudflare Tunnel: `docs/propuesta-backoffice.md`.
+- [ ] Estado «Servido» y PDF del albarán leyendo Sage (`SuPedido`, `CabeceraAlbaranCliente`): ver preguntas 6–7 de `docs/formato-fichero-pedido.md`.
 
 ## Antes de producción (revisión de seguridad)
 

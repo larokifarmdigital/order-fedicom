@@ -16,6 +16,7 @@
     "start": "pnpm --filter @larokifarm/api start",
     "typecheck": "pnpm build:fedicom && pnpm -r typecheck",
     "test": "pnpm build:fedicom && pnpm --filter @larokifarm/api test",
-    "demo:fedicom": "node scripts/demo-fedicom.mjs"
+    "demo:fedicom": "node scripts/demo-fedicom.mjs",
+    "preparar": "node scripts/preparar.mjs"
   }
 }

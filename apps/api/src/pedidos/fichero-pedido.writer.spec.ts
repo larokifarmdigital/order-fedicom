@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FicheroPedidoCsvWriter } from './fichero-pedido.writer.js';
+import { FicheroPedidoTxtWriter } from './fichero-pedido.writer.js';
 import type { PedidoGuardado } from './pedidos.repository.js';
 
 const pedido: PedidoGuardado = {
@@ -12,7 +12,7 @@ const pedido: PedidoGuardado = {
   numeroPedidoOrigen: 'O1',
   fechaPedido: '2026-11-25T09:00:00.000Z',
   estado: 'ENVIANDO',
-  fichero: 'PED_LK202611250001.csv',
+  fichero: 'PED_LK202611250001.txt',
   observaciones: 'Entregar;\nantes de las 12',
   lineas: [
     { orden: 1, codigoArticulo: 'A', cantidad: 5, cantidadFalta: 2 },
@@ -20,7 +20,7 @@ const pedido: PedidoGuardado = {
   ],
 };
 
-describe('FicheroPedidoCsvWriter (formato v1)', () => {
+describe('FicheroPedidoTxtWriter (formato v2, .txt)', () => {
   let raiz: string;
 
   beforeEach(async () => {
@@ -32,11 +32,11 @@ describe('FicheroPedidoCsvWriter (formato v1)', () => {
 
   it('deja solo el fichero final (sin .tmp) y con las unidades servidas', async () => {
     const dir = join(raiz, 'Fedicomv3');
-    await new FicheroPedidoCsvWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 }).escribir(pedido);
+    await new FicheroPedidoTxtWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 }).escribir(pedido);
 
-    expect(await readdir(dir)).toEqual(['PED_LK202611250001.csv']);
-    const contenido = await readFile(join(dir, 'PED_LK202611250001.csv'), 'utf8');
-    // Formato v1 (docs/formato-fichero-pedido.md): la línea B (todo falta) no se escribe.
+    expect(await readdir(dir)).toEqual(['PED_LK202611250001.txt']);
+    const contenido = await readFile(join(dir, 'PED_LK202611250001.txt'), 'utf8');
+    // Formato v2 (docs/formato-fichero-pedido.md): la línea B (todo falta) no se escribe.
     expect(contenido).toBe(
       'numeroPedido;codigoCliente;numeroPedidoOrigen;fechaPedido;linea;codigoArticulo;cantidad;observaciones\r\n' +
         // Hora de Madrid; el ";" y el salto de línea de las observaciones se cambian por un espacio.
@@ -49,7 +49,7 @@ describe('FicheroPedidoCsvWriter (formato v1)', () => {
     const dir = join(raiz, 'no-es-carpeta');
     await writeFile(dir, 'x');
     await expect(
-      new FicheroPedidoCsvWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 }).escribir(pedido),
+      new FicheroPedidoTxtWriter({ dir, historicoDir: '', tiempoLimiteMs: 2000 }).escribir(pedido),
     ).rejects.toThrow();
     expect(await readdir(raiz)).toEqual(['no-es-carpeta']);
   });
@@ -57,17 +57,17 @@ describe('FicheroPedidoCsvWriter (formato v1)', () => {
   it('ubicar: carpeta / historico / desaparecido, y lanza si la carpeta no existe', async () => {
     const dir = join(raiz, 'Fedicomv3');
     const historicoDir = join(dir, 'Historico');
-    const w = new FicheroPedidoCsvWriter({ dir, historicoDir, tiempoLimiteMs: 2000 });
+    const w = new FicheroPedidoTxtWriter({ dir, historicoDir, tiempoLimiteMs: 2000 });
 
-    await expect(w.ubicar('PED_X.csv')).rejects.toThrow();
+    await expect(w.ubicar('PED_X.txt')).rejects.toThrow();
     await w.escribir(pedido);
-    await rm(join(dir, 'PED_LK202611250001.csv'));
-    await writeFile(join(dir, 'PED_EN_CARPETA.csv'), '{}');
+    await rm(join(dir, 'PED_LK202611250001.txt'));
+    await writeFile(join(dir, 'PED_EN_CARPETA.txt'), '{}');
     await mkdir(historicoDir);
-    await writeFile(join(historicoDir, 'PED_RECOGIDO.csv'), '{}');
+    await writeFile(join(historicoDir, 'PED_RECOGIDO.txt'), '{}');
 
-    expect(await w.ubicar('PED_EN_CARPETA.csv')).toBe('carpeta');
-    expect(await w.ubicar('PED_RECOGIDO.csv')).toBe('historico');
-    expect(await w.ubicar('PED_LK202611250001.csv')).toBe('desaparecido');
+    expect(await w.ubicar('PED_EN_CARPETA.txt')).toBe('carpeta');
+    expect(await w.ubicar('PED_RECOGIDO.txt')).toBe('historico');
+    expect(await w.ubicar('PED_LK202611250001.txt')).toBe('desaparecido');
   });
 });

@@ -2,18 +2,20 @@ import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '@/shared/lib/utils';
 
 type Variante = 'primario' | 'secundario' | 'fantasma' | 'peligro';
-type Tamano = 'normal' | 'grande';
+type Tamano = 'compacto' | 'normal' | 'grande';
 
 const estilos: Record<Variante, string> = {
-  primario: 'bg-marca-600 text-white shadow-sm hover:bg-marca-700 active:bg-marca-800 disabled:bg-slate-300 disabled:shadow-none',
-  secundario: 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 active:bg-slate-100 disabled:text-slate-400',
-  fantasma: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-  peligro: 'bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50',
+  primario:
+    'bg-accent text-white shadow-[0_1px_2px_rgb(11_24_41/0.12)] hover:bg-accent-hover active:bg-accent-ink disabled:bg-surface-sunken disabled:text-muted disabled:shadow-none',
+  secundario: 'bg-surface text-ink-2 ring-1 ring-inset ring-control/60 hover:bg-surface-2 hover:ring-control active:bg-surface-sunken disabled:text-muted',
+  fantasma: 'text-muted hover:bg-surface-2 hover:text-ink',
+  peligro: 'text-error hover:bg-error-soft',
 };
 
 const tamanos: Record<Tamano, string> = {
-  normal: 'min-h-10 px-4 text-sm',
-  grande: 'min-h-12 px-5 text-base',
+  compacto: 'h-9 gap-1.5 px-3 text-[13px]',
+  normal: 'h-10 gap-2 px-4 text-sm',
+  grande: 'h-12 gap-2 px-6 text-[15px]',
 };
 
 export function Button({
@@ -27,7 +29,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:cursor-not-allowed',
+        'inline-flex shrink-0 items-center justify-center rounded-xl font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed',
         estilos[variante],
         tamanos[tamano],
         className,

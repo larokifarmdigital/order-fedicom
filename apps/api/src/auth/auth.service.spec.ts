@@ -11,6 +11,7 @@ let usuarios: Usuario[];
 
 const repo: UsuariosRepository = {
   buscar: async (user) => usuarios.find((u) => u.user === user) ?? null,
+  listar: async () => usuarios,
 };
 
 async function codigoDe(promesa: Promise<unknown>): Promise<{ status: number; codigo: string }> {

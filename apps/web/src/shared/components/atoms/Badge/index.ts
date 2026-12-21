@@ -1,1 +1,1 @@
-export { Badge, type TonoBadge } from './Badge';
+export { Badge, Disponibilidad, type TonoBadge } from './Badge';

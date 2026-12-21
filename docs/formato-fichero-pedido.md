@@ -1,8 +1,9 @@
-# Formato del fichero de pedido — v1
+# Formato del fichero de pedido — v2
 
 **Para:** quien configure la importación de pedidos en Sage 200c.
 **De:** plataforma de pedidos FEDICOM v3 de Larokifarm.
-**Estado:** propuesta v1, pendiente de validar por el responsable de Sage.
+**Estado:** propuesta v2, pendiente de validar por el responsable de Sage.
+**Cambios v2:** el fichero pasa a ser **`.txt`** (antes `.csv`), a petición del cliente. El contenido no cambia.
 
 ## 1. Cómo funciona
 
@@ -28,15 +29,15 @@ Son carpetas **nuevas**, distintas de las de FEDICOM v1/v2.
 
 | | |
 |---|---|
-| **Un fichero por pedido** | `PED_<numeroPedido>.csv`, p. ej. `PED_LK202611260002.csv` |
-| **Formato** | Texto CSV, separador **`;`** (punto y coma) |
+| **Un fichero por pedido** | `PED_<numeroPedido>.txt`, p. ej. `PED_LK202611260002.txt` |
+| **Formato** | Texto plano, campos separados por **`;`** (punto y coma) |
 | **Codificación** | **UTF-8** sin BOM |
 | **Fin de línea** | `CRLF` (Windows) |
 | **Primera fila** | Cabecera con los nombres de las columnas |
 | **Resto de filas** | Una por cada línea del pedido |
 
-**Importante — escritura atómica:** el fichero se escribe primero como `PED_….csv.tmp` y, al terminar,
-se renombra a `.csv`. **El importador solo debe leer ficheros `*.csv`** e ignorar los `*.tmp`:
+**Importante — escritura atómica:** el fichero se escribe primero como `PED_….tmp` y, al terminar,
+se renombra a `.txt`. **El importador solo debe leer ficheros `*.txt`** e ignorar los `*.tmp`:
 así nunca lee un fichero a medio escribir.
 
 ## 4. Columnas
@@ -69,8 +70,10 @@ y el fichero se puede importar como una tabla.
 
 ## 6. Qué tiene que hacer Sage
 
-1. Leer cada 4 minutos los `*.csv` de `\Fedicomv3\` (nunca los `*.tmp`).
-2. Crear el pedido de venta del cliente `codigoCliente` con sus líneas.
+1. Leer cada 4 minutos los `*.txt` de `\Fedicomv3\` (nunca los `*.tmp`).
+2. Crear el pedido de venta del cliente `codigoCliente` con sus líneas, **guardando `numeroPedido`
+   en el campo `SuPedido`** del pedido. Así la plataforma puede encontrar después el pedido y su albarán en Sage
+   (solo lectura) para avisar a la farmacia de que está servido.
 3. **Mover el fichero a `\Historico\` con el mismo nombre.** La plataforma busca el fichero allí por su
    nombre para marcar el pedido como «Recibido en almacén».
 4. Si un fichero no se puede importar: **moverlo a `\Errores\`** (no borrarlo ni dejarlo en la carpeta,
@@ -78,7 +81,7 @@ y el fichero se puede importar como una tabla.
 
 ## 7. Ejemplo
 
-`PED_LK202611260003.csv`:
+`PED_LK202611260003.txt`:
 
 ```
 numeroPedido;codigoCliente;numeroPedidoOrigen;fechaPedido;linea;codigoArticulo;cantidad;observaciones
@@ -91,15 +94,18 @@ LK202611260003;430000001;PV00001234;26/11/2026 11:02:15;4;650007;1;Entregar ante
 
 ## 8. Preguntas para el responsable de Sage
 
-1. ¿Le va bien **CSV con `;` y UTF-8**? Si el importador necesita otra codificación (Windows-1252)
+1. ¿Le va bien **texto `.txt` con `;` y UTF-8**? Si el importador necesita otra codificación (Windows-1252)
    u otro formato, se cambia en la plataforma sin problema.
 2. ¿Qué **serie / tipo de pedido de venta** hay que usar para estos pedidos?
 3. ¿El `codigoCliente` es directamente el código de cliente de Sage (`430000001`…), o hay que traducirlo?
 4. ¿Hace falta enviar el **almacén** (000 / 001) en cada línea, o lo decide Sage?
 5. ¿Le sirve la carpeta `\Errores\` para los pedidos que no se puedan importar?
-6. ¿Algún dato más que necesite Sage o Mecalux (ruta de reparto, fecha de servicio…)?
+6. ¿Se puede guardar nuestro `numeroPedido` en **`SuPedido`** del pedido de Sage? (Hoy va vacío.)
+7. ¿Sage puede **guardar el PDF de cada albarán en una carpeta** (p. ej. `\\WMSLAROKIFARM\Fedicomv3\Albaranes\`),
+   con el número de albarán en el nombre? La plataforma lo adjuntaría al pedido.
+8. ¿Algún dato más que necesite Sage o Mecalux (ruta de reparto, fecha de servicio…)?
 
 ---
 
-*Formato v1. Si cambia, se sube la versión y se avisa antes de aplicarlo. Implementación:
+*Formato v2. Si cambia, se sube la versión y se avisa antes de aplicarlo. Implementación:
 `apps/api/src/pedidos/fichero-pedido.writer.ts` (`contenidoFichero`).*

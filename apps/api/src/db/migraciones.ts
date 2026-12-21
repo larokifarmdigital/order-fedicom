@@ -45,4 +45,42 @@ export const migraciones: Record<string, Migration> = {
       await db.schema.createIndex('ix_lineas_articulo').on('pedido_lineas').column('codigo_articulo').execute();
     },
   },
+
+  '0002-devoluciones': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('devoluciones')
+        .addColumn('numero_devolucion', texto(20), (c) => c.primaryKey())
+        .addColumn('codigo_cliente', texto(20), (c) => c.notNull())
+        .addColumn('usuario', texto(50), (c) => c.notNull())
+        .addColumn('fecha_devolucion', texto(30), (c) => c.notNull())
+        .addColumn('estado', texto(20), (c) => c.notNull())
+        .addColumn('fichero', texto(100))
+        .addColumn('observaciones', texto(2000))
+        .execute();
+      await db.schema.createIndex('ix_devoluciones_estado').on('devoluciones').column('estado').execute();
+      await db.schema.createIndex('ix_devoluciones_cliente').on('devoluciones').columns(['codigo_cliente', 'numero_devolucion']).execute();
+
+      await db.schema
+        .createTable('devolucion_lineas')
+        .addColumn('numero_devolucion', texto(20), (c) => c.notNull().references('devoluciones.numero_devolucion').onDelete('cascade'))
+        .addColumn('posicion', 'integer', (c) => c.notNull())
+        .addColumn('orden', 'integer', (c) => c.notNull())
+        .addColumn('numero_albaran', texto(30), (c) => c.notNull())
+        // dd/MM/yyyy (formato FEDICOM, como viene del albarán)
+        .addColumn('fecha_albaran', texto(10), (c) => c.notNull())
+        .addColumn('orden_linea_albaran', 'integer')
+        .addColumn('codigo_articulo', texto(20), (c) => c.notNull())
+        .addColumn('descripcion_articulo', texto(200))
+        .addColumn('cantidad', 'integer', (c) => c.notNull())
+        .addColumn('codigo_motivo', texto(2), (c) => c.notNull())
+        .addColumn('lote', texto(50))
+        .addColumn('fecha_caducidad', texto(10))
+        .addColumn('observaciones', texto(2000))
+        .addPrimaryKeyConstraint('pk_devolucion_lineas', ['numero_devolucion', 'posicion'])
+        .execute();
+      // Para sumar lo ya devuelto de un albarán (no devolver más de lo servido).
+      await db.schema.createIndex('ix_devlineas_albaran').on('devolucion_lineas').columns(['numero_albaran', 'fecha_albaran']).execute();
+    },
+  },
 };

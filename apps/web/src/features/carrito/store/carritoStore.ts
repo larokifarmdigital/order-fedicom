@@ -28,6 +28,10 @@ interface CarritoState {
   anadir: (a: { codigoArticulo: string; descripcion: string; precio: number }) => void;
   cambiarCantidad: (codigo: string, cantidad: number) => void;
   quitar: (codigo: string) => void;
+  /** Quita varios artículos de una vez (p. ej. los no disponibles). */
+  quitarVarios: (codigos: string[]) => void;
+  /** Añade varias líneas con su cantidad (p. ej. «Repetir pedido»). Si ya estaban, suma la cantidad. */
+  anadirLineas: (lineas: LineaCarrito[]) => void;
   vaciar: () => void;
   /** El pedido con este numeroOrigen se ha enviado: vacía el carrito si no ha cambiado desde entonces. */
   marcarEnviado: (numeroOrigen: string) => void;
@@ -68,6 +72,18 @@ export const useCarritoStore = create<CarritoState>()(
         })),
       quitar: (codigo) =>
         set((s) => ({ lineas: s.lineas.filter((l) => l.codigoArticulo !== codigo), numeroOrigen: null, enviado: null })),
+      quitarVarios: (codigos) =>
+        set((s) => ({ lineas: s.lineas.filter((l) => !codigos.includes(l.codigoArticulo)), numeroOrigen: null, enviado: null })),
+      anadirLineas: (nuevas) =>
+        set((s) => {
+          const lineas = [...s.lineas];
+          for (const n of nuevas) {
+            const i = lineas.findIndex((l) => l.codigoArticulo === n.codigoArticulo);
+            if (i >= 0) lineas[i] = { ...lineas[i], cantidad: Math.min(9999, lineas[i].cantidad + n.cantidad) };
+            else lineas.push({ ...n, cantidad: Math.max(1, Math.min(9999, n.cantidad)) });
+          }
+          return { lineas, numeroOrigen: null, enviado: null };
+        }),
       vaciar: () => set(vacio),
       marcarEnviado: (numeroOrigen) => {
         if (get().numeroOrigen === numeroOrigen) set({ ...vacio, enviado: numeroOrigen });

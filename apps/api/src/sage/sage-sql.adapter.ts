@@ -1,16 +1,23 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import sql from 'mssql';
 import { env } from '../config/env.js';
-import type { ArticuloSage, SagePort } from './sage.port.js';
+import { sinColumnasPrivadas } from './columnas-privadas.js';
+import {
+  limpiarSuPedido,
+  partirNumeroAlbaran,
+  unirNumeroAlbaran,
+  unirNumeroPedido,
+  type AlbaranEnBruto,
+  type AlbaranResumen,
+  type AlbaranSage,
+  type ArticuloSage,
+  type SagePort,
+} from './sage.port.js';
 
 /**
- * ADAPTADOR real: lee artículos y stock de SQL Server (Sage 200c).
- * Basado en la consulta que facilitó el cliente, corregida para:
- *  - no agrupar por PrecioMedio (duplicaba artículos),
- *  - sumar los almacenes configurados (SAGE_ALMACENES),
- *  - no devolver costes ni márgenes,
- *  - ocultar artículos "basura" (xxx, nooo) y sin precio.
- * Solo LEE: nunca escribe en Sage.
+ * ADAPTADOR real: artículos, stock y albaranes desde SQL Server (Sage 200c). Solo LEE: nunca escribe en Sage.
+ * Suma los almacenes de SAGE_ALMACENES, no devuelve costes ni márgenes y oculta artículos «basura»
+ * (xxx, nooo) y sin precio. No se agrupa por PrecioMedio: duplicaría artículos.
  */
 @Injectable()
 export class SageSqlAdapter implements SagePort, OnModuleDestroy {
@@ -85,6 +92,159 @@ export class SageSqlAdapter implements SagePort, OnModuleDestroy {
     });
     const r = await req.query<ArticuloSage>(this.consultaBase(`AND a.CodigoArticulo IN (${params.join(', ')})`));
     return new Map(r.recordset.map((a) => [a.codigoArticulo.trim(), normalizar(a)]));
+  }
+
+  /** Parámetros comunes de las consultas de albaranes: empresa, cliente y series excluidas. */
+  private async peticionAlbaranes(codigoCliente: string): Promise<{ req: sql.Request; series: string }> {
+    const req = (await this.conexion()).request();
+    req.input('empresa', sql.Int, env.SAGE_CODIGO_EMPRESA);
+    req.input('cliente', sql.VarChar(20), codigoCliente);
+    const excluidas = env.SAGE_SERIES_SIN_DEVOLUCION.map((serie, i) => {
+      req.input(`exc${i}`, sql.VarChar(10), serie);
+      return `@exc${i}`;
+    });
+    return { req, series: excluidas.length ? `AND c.SerieAlbaran NOT IN (${excluidas.join(', ')})` : '' };
+  }
+
+  async albaranesCliente(codigoCliente: string, desde: string, buscar?: string): Promise<AlbaranResumen[]> {
+    const p = env.SAGE_PREFIJO_TABLAS;
+    const { req, series } = await this.peticionAlbaranes(codigoCliente);
+    // Fecha como texto yyyy-mm-dd: sin conversiones de zona horaria.
+    req.input('desde', sql.VarChar(10), desde);
+    const texto = buscar?.trim() ?? '';
+    const numero = /^\d{1,10}$/.test(texto.split('/').pop() ?? '') ? Number(texto.split('/').pop()) : null;
+    let filtro = '';
+    if (texto) {
+      req.input('buscar', sql.NVarChar(100), `%${texto}%`);
+      req.input('codigo', sql.VarChar(20), texto);
+      req.input('numero', sql.Int, numero);
+      // El albarán por su número o el de su pedido, o porque trae un artículo con ese código o ese texto en el nombre.
+      filtro = `AND (c.NumeroAlbaran = @numero OR c.NumeroPedido = @numero OR EXISTS (
+        SELECT 1 FROM ${p}.LineasAlbaranCliente b
+        WHERE b.CodigoEmpresa = c.CodigoEmpresa AND b.EjercicioAlbaran = c.EjercicioAlbaran
+          AND b.SerieAlbaran = c.SerieAlbaran AND b.NumeroAlbaran = c.NumeroAlbaran AND b.UnidadesServidas > 0
+          AND (b.CodigoArticulo = @codigo OR b.DescripcionArticulo LIKE @buscar)))`;
+    }
+    const r = await req.query<{
+      serie: string;
+      numero: number;
+      fecha: string;
+      seriePedido: string | null;
+      numeroPedido: number | null;
+      suPedido: string | null;
+      lineas: number;
+      unidades: number;
+    }>(`
+      SELECT c.SerieAlbaran AS serie, c.NumeroAlbaran AS numero,
+             CONVERT(varchar(10), c.FechaAlbaran, 103) AS fecha,
+             c.SeriePedido AS seriePedido, c.NumeroPedido AS numeroPedido, c.SuPedido AS suPedido,
+             COUNT(*) AS lineas, SUM(l.UnidadesServidas) AS unidades
+      FROM ${p}.CabeceraAlbaranCliente c
+      INNER JOIN ${p}.LineasAlbaranCliente l
+        ON l.CodigoEmpresa = c.CodigoEmpresa AND l.EjercicioAlbaran = c.EjercicioAlbaran
+       AND l.SerieAlbaran = c.SerieAlbaran AND l.NumeroAlbaran = c.NumeroAlbaran
+      WHERE c.CodigoEmpresa = @empresa AND c.CodigoCliente = @cliente
+        AND c.FechaAlbaran >= CAST(@desde AS date) AND l.UnidadesServidas > 0
+        ${series}
+        ${filtro}
+      GROUP BY c.SerieAlbaran, c.NumeroAlbaran, c.FechaAlbaran, c.SeriePedido, c.NumeroPedido, c.SuPedido
+      ORDER BY c.FechaAlbaran DESC, c.NumeroAlbaran DESC`);
+    return r.recordset.map((f) => ({
+      numeroAlbaran: unirNumeroAlbaran(f.serie, f.numero),
+      fechaAlbaran: f.fecha,
+      numeroPedido: unirNumeroPedido(f.seriePedido, f.numeroPedido),
+      suPedido: limpiarSuPedido(f.suPedido),
+      lineas: Number(f.lineas),
+      unidades: Number(f.unidades),
+    }));
+  }
+
+  async albaran(codigoCliente: string, numeroAlbaran: string, fechaAlbaran: string): Promise<AlbaranSage | null> {
+    const partes = partirNumeroAlbaran(numeroAlbaran);
+    const [dd, mm, yyyy] = fechaAlbaran.split('/');
+    if (!partes || !yyyy) return null;
+    const p = env.SAGE_PREFIJO_TABLAS;
+    const { req, series } = await this.peticionAlbaranes(codigoCliente);
+    req.input('numero', sql.Int, partes.numero);
+    req.input('fecha', sql.VarChar(10), `${yyyy}-${mm}-${dd}`);
+    req.input('serie', sql.VarChar(10), partes.serie);
+    const r = await req.query<{
+      serie: string;
+      seriePedido: string | null;
+      numeroPedido: number | null;
+      suPedido: string | null;
+      orden: number;
+      codigo: string;
+      descripcion: string;
+      unidades: number;
+    }>(`
+      SELECT c.SerieAlbaran AS serie, c.SeriePedido AS seriePedido, c.NumeroPedido AS numeroPedido, c.SuPedido AS suPedido,
+             l.Orden AS orden, l.CodigoArticulo AS codigo,
+             l.DescripcionArticulo AS descripcion, l.UnidadesServidas AS unidades
+      FROM ${p}.CabeceraAlbaranCliente c
+      INNER JOIN ${p}.LineasAlbaranCliente l
+        ON l.CodigoEmpresa = c.CodigoEmpresa AND l.EjercicioAlbaran = c.EjercicioAlbaran
+       AND l.SerieAlbaran = c.SerieAlbaran AND l.NumeroAlbaran = c.NumeroAlbaran
+      WHERE c.CodigoEmpresa = @empresa AND c.CodigoCliente = @cliente
+        AND c.NumeroAlbaran = @numero AND CAST(c.FechaAlbaran AS date) = CAST(@fecha AS date)
+        AND (@serie IS NULL OR c.SerieAlbaran = @serie)
+        AND l.UnidadesServidas > 0
+        ${series}
+      ORDER BY l.Orden`);
+    const filas = r.recordset;
+    // Sin serie y con el mismo número en dos series: no se sabe cuál es.
+    if (!filas.length || new Set(filas.map((f) => f.serie)).size > 1) return null;
+    return {
+      numeroAlbaran: unirNumeroAlbaran(filas[0].serie, partes.numero),
+      fechaAlbaran,
+      numeroPedido: unirNumeroPedido(filas[0].seriePedido, filas[0].numeroPedido),
+      suPedido: limpiarSuPedido(filas[0].suPedido),
+      lineas: filas.map((f) => ({
+        ordenLinea: Number(f.orden),
+        codigoArticulo: String(f.codigo).trim(),
+        descripcion: String(f.descripcion ?? '').trim(),
+        unidades: Number(f.unidades),
+      })),
+    };
+  }
+
+  async albaranEnBruto(codigoCliente: string, numeroAlbaran: string, fechaAlbaran: string): Promise<AlbaranEnBruto | null> {
+    const partes = partirNumeroAlbaran(numeroAlbaran);
+    const [dd, mm, yyyy] = fechaAlbaran.split('/');
+    if (!partes || !yyyy) return null;
+    const p = env.SAGE_PREFIJO_TABLAS;
+    const conexion = await this.conexion();
+    const cab = conexion.request();
+    cab.input('empresa', sql.Int, env.SAGE_CODIGO_EMPRESA);
+    cab.input('cliente', sql.VarChar(20), codigoCliente);
+    cab.input('numero', sql.Int, partes.numero);
+    cab.input('serie', sql.VarChar(10), partes.serie);
+    cab.input('fecha', sql.VarChar(10), `${yyyy}-${mm}-${dd}`);
+    // Solo el albarán de ESTA farmacia.
+    const cabeceras = await cab.query<Record<string, unknown>>(`
+      SELECT TOP (2) c.* FROM ${p}.CabeceraAlbaranCliente c
+      WHERE c.CodigoEmpresa = @empresa AND c.CodigoCliente = @cliente AND c.NumeroAlbaran = @numero
+        AND CAST(c.FechaAlbaran AS date) = CAST(@fecha AS date) AND (@serie IS NULL OR c.SerieAlbaran = @serie)`);
+    if (cabeceras.recordset.length !== 1) return null;
+    const c = cabeceras.recordset[0];
+
+    const lin = conexion.request();
+    lin.input('empresa', sql.Int, env.SAGE_CODIGO_EMPRESA);
+    lin.input('ejercicio', sql.SmallInt, Number(c.EjercicioAlbaran));
+    lin.input('serie', sql.VarChar(10), String(c.SerieAlbaran));
+    lin.input('numero', sql.Int, partes.numero);
+    const lineas = await lin.query<Record<string, unknown>>(`
+      SELECT l.* FROM ${p}.LineasAlbaranCliente l
+      WHERE l.CodigoEmpresa = @empresa AND l.EjercicioAlbaran = @ejercicio AND l.SerieAlbaran = @serie AND l.NumeroAlbaran = @numero
+      ORDER BY l.Orden`);
+
+    const cabecera = sinColumnasPrivadas(c);
+    const filas = lineas.recordset.map(sinColumnasPrivadas);
+    return {
+      cabecera: cabecera.datos,
+      lineas: filas.map((f) => f.datos),
+      columnasOcultas: cabecera.ocultas + (filas[0]?.ocultas ?? 0),
+    };
   }
 
   async comprobarConexion(): Promise<boolean> {

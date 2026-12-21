@@ -1,61 +1,70 @@
 'use client';
 
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useCarritoStore } from '@/features/carrito/store/carritoStore';
-import { Badge } from '@/shared/components/atoms/Badge';
+import iconoMas from '@/shared/assets/icons/plus.svg';
+import { Disponibilidad } from '@/shared/components/atoms/Badge';
 import { Button } from '@/shared/components/atoms/Button';
+import { Icon } from '@/shared/components/atoms/Icon';
 import { SelectorCantidad } from '@/shared/components/molecules/SelectorCantidad';
-import { euros } from '@/shared/lib/utils';
+import { cn, euros } from '@/shared/lib/utils';
 import type { Articulo } from '../domain/models/Articulo';
+import { enfocarBuscador, moverEntreFilas } from './navegacionTabla';
 
-export function ArticuloFila({ articulo }: { articulo: Articulo }) {
+/** Solo lo necesario para decidir: nombre, precio, stock y «Añadir». */
+export function ArticuloFila({ articulo, indice }: { articulo: Articulo; indice: number }) {
   const anadir = useCarritoStore((s) => s.anadir);
   const cambiarCantidad = useCarritoStore((s) => s.cambiarCantidad);
   const enCarrito = useCarritoStore((s) => s.lineas.find((l) => l.codigoArticulo === articulo.codigoArticulo));
-  // Al pulsar "Añadir" el botón desaparece: el foco pasa a la cantidad para no perderlo.
+  // Al pulsar «Añadir» el botón desaparece: el foco pasa a la cantidad para no perderlo.
   const [recienAnadido, setRecienAnadido] = useState(false);
 
+  const alPulsarTecla = (e: KeyboardEvent<HTMLElement>) => moverEntreFilas(e, indice);
+
   return (
-    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium leading-snug text-slate-900">{articulo.descripcion}</p>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-          <span className="cifras">Cód. {articulo.codigoArticulo}</span>
-          {articulo.familia && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{articulo.familia}</span>
-            </>
-          )}
-          <span aria-hidden="true">·</span>
-          <span className="cifras">PVP {euros(articulo.pvp)}</span>
+    <li
+      className={cn(
+        'flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 transition-colors sm:flex-nowrap sm:px-6',
+        enCarrito ? 'bg-accent-soft/50' : 'hover:bg-surface-2/60',
+      )}
+    >
+      <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+        <p className="text-[15px] font-semibold leading-snug text-ink">{articulo.descripcion}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+          <Disponibilidad disponible={articulo.disponible} />
+          <span className="text-muted">
+            Cód. <span className="font-mono">{articulo.codigoArticulo}</span>
+          </span>
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
-        <div className="flex flex-col items-start gap-1 sm:items-end">
-          <span className="cifras text-base font-semibold text-slate-900">{euros(articulo.precio)}</span>
-          {articulo.disponible ? <Badge tono="verde">Disponible</Badge> : <Badge tono="rojo">No disponible</Badge>}
-        </div>
-        <div className="flex w-36 justify-end">
-          {enCarrito ? (
-            <SelectorCantidad
-              valor={enCarrito.cantidad}
-              onCambiar={(n) => cambiarCantidad(articulo.codigoArticulo, n)}
-              etiqueta={`Cantidad de ${articulo.descripcion}`}
-              enfocar={recienAnadido}
-            />
-          ) : (
-            <Button variante="secundario" onClick={() => {
-                anadir(articulo);
-                setRecienAnadido(true);
-              }} aria-label={`Añadir ${articulo.descripcion} al pedido`}>
-              <Plus className="size-4" aria-hidden="true" />
-              Añadir
-            </Button>
-          )}
-        </div>
+      <p className="cifras text-lg font-semibold text-ink sm:w-24 sm:text-right">{euros(articulo.precio)}</p>
+
+      <div data-fila={indice} className="ml-auto flex w-32 justify-end sm:ml-0">
+        {enCarrito ? (
+          <SelectorCantidad
+            valor={enCarrito.cantidad}
+            onCambiar={(n) => cambiarCantidad(articulo.codigoArticulo, n)}
+            etiqueta={`Cantidad de ${articulo.descripcion}`}
+            enfocar={recienAnadido}
+            onConfirmar={enfocarBuscador}
+            onTecla={alPulsarTecla}
+          />
+        ) : (
+          <Button
+            variante="secundario"
+            onKeyDown={alPulsarTecla}
+            onClick={() => {
+              anadir(articulo);
+              setRecienAnadido(true);
+            }}
+            aria-label={`Añadir ${articulo.descripcion} al pedido`}
+            className="w-full"
+          >
+            <Icon src={iconoMas} />
+            Añadir
+          </Button>
+        )}
       </div>
     </li>
   );
