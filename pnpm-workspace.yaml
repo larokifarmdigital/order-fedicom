@@ -5,6 +5,10 @@ packages:
 onlyBuiltDependencies:
   - "@nestjs/core"
   - "@swc/core"
-  - "better-sqlite3"
   - "sharp"
   - "unrs-resolver"
+
+# better-sqlite3 13 ya trae el binario compilado (prebuilds/) para Windows, Mac y Linux:
+# no hace falta compilarlo (en la VM no hay Visual Studio).
+ignoredBuiltDependencies:
+  - "better-sqlite3"
