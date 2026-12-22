@@ -1,111 +1,96 @@
-# Formato del fichero de pedido — v2
+# Formato del fichero de pedido — v3 (`.ped`)
 
 **Para:** quien configure la importación de pedidos en Sage 200c.
 **De:** plataforma de pedidos FEDICOM v3 de Larokifarm.
-**Estado:** propuesta v2, pendiente de validar por el responsable de Sage.
-**Cambios v2:** el fichero pasa a ser **`.txt`** (antes `.csv`), a petición del cliente. El contenido no cambia.
+**Estado:** v3, pendiente de confirmar por el responsable de Sage (preguntas en el apartado 7).
+**Cambios v3:** a petición del cliente, el fichero es **igual que el `.ped` que Sage ya importa hoy** del canal
+FEDICOM v1/v2 (`\\wmslarokifarm\Conc_files\`), para reutilizar el mismo importador. Sustituye al `.txt` con `;` de la v2.
 
-## 1. Cómo funciona
+## 1. De dónde sale el formato
+
+No hay documentación del `.ped`. Se ha deducido de **41 ficheros reales** del 18/11/2026, comparándolos línea a línea
+con los pedidos `Conc/…` que Sage creó a partir de ellos (tabla `CabeceraPedidoCliente`, columna `Ruta` = fichero de origen).
+
+## 2. Cómo funciona
 
 ```
-Farmacia → plataforma FEDICOM v3 → escribe un fichero por pedido en \\WMSLAROKIFARM\Fedicomv3\
-Sage (cada 4 min) → importa el fichero → pasa el pedido a Mecalux → mueve el fichero a \Historico\
+Farmacia → plataforma FEDICOM v3 → escribe un .ped por pedido en la carpeta compartida
+Sage → importa el fichero → crea el pedido de venta → mueve el fichero a \HISTORICO\
 ```
 
 La plataforma **nunca escribe en la base de datos de Sage**: el fichero es la única vía de entrada.
-La plataforma vigila la carpeta para saber si Sage ya ha recogido cada pedido.
+Vigila la carpeta para saber si Sage ya ha recogido cada pedido (si el fichero pasa al histórico: «Recogido»;
+si desaparece sin llegar al histórico, por ejemplo a `\Errors\`: «Revisar»).
 
-## 2. Carpetas
+## 3. Nombre del fichero
 
-| Carpeta | Quién escribe | Uso |
-|---|---|---|
-| `\\WMSLAROKIFARM\Fedicomv3\` | Plataforma | Pedidos nuevos, pendientes de importar |
-| `\\WMSLAROKIFARM\Fedicomv3\Historico\` | Sage | Pedidos ya importados |
-| `\\WMSLAROKIFARM\Fedicomv3\Errores\` *(propuesta)* | Sage | Pedidos que Sage no ha podido importar |
+```
+0002_221226_081651_000.ped
+│    │      │      │
+│    │      │      └── contador del día, 3 cifras, empieza en 000
+│    │      └───────── hora hhmmss (hora de España)
+│    └──────────────── fecha ddmmaa
+└───────────────────── canal: 0002 = esta plataforma (configurable: PEDIDOS_PREFIJO_FICHERO)
+```
 
-Son carpetas **nuevas**, distintas de las de FEDICOM v1/v2.
+- Misma estructura que el canal actual (`0001_221226_081651_008.ped`), pero **con otro primer bloque**: si los dos
+  canales escriben en la misma carpeta, sus nombres nunca coinciden y un fichero no pisa a otro.
+- El nombre no lleva el número de pedido `LK…`: la plataforma guarda qué fichero corresponde a cada pedido, y Sage
+  guarda el nombre en `Ruta`. Así se puede seguir: pedido `LK…` → fichero → pedido `Conc/…` de Sage → albarán.
+- **Escritura atómica:** se escribe como `….ped.tmp` y se renombra a `.ped` al terminar. El importador solo debe
+  leer `*.ped`, nunca `*.tmp`.
 
-## 3. El fichero
+## 4. Contenido
 
 | | |
 |---|---|
-| **Un fichero por pedido** | `PED_<numeroPedido>.txt`, p. ej. `PED_LK202611260002.txt` |
-| **Formato** | Texto plano, campos separados por **`;`** (punto y coma) |
-| **Codificación** | **UTF-8** sin BOM |
-| **Fin de línea** | `CRLF` (Windows) |
-| **Primera fila** | Cabecera con los nombres de las columnas |
-| **Resto de filas** | Una por cada línea del pedido |
+| **Un fichero** | un pedido de **una sola farmacia** |
+| **Una línea** | un artículo, **21 caracteres** de ancho fijo, sin separadores |
+| **Codificación** | ASCII (solo cifras) |
+| **Fin de línea** | `CRLF` (Windows), también después de la última línea |
+| **Cabecera** | no tiene |
 
-**Importante — escritura atómica:** el fichero se escribe primero como `PED_….tmp` y, al terminar,
-se renombra a `.txt`. **El importador solo debe leer ficheros `*.txt`** e ignorar los `*.tmp`:
-así nunca lee un fichero a medio escribir.
+| Posición | Largo | Campo | Ejemplo |
+|---|---|---|---|
+| 1–9 | 9 | `codigoCliente` (la farmacia en Sage) | `430000001` |
+| 10–15 | 6 | `codigoArticulo` de Sage | `206487` |
+| 16–18 | 3 | unidades **pedidas**, con ceros a la izquierda | `005` |
+| 19–21 | 3 | unidades **en falta** (sin stock), con ceros a la izquierda | `003` |
 
-## 4. Columnas
-
-| # | Columna | Tipo | Ejemplo | Descripción |
-|---|---|---|---|---|
-| 1 | `numeroPedido` | texto (14) | `LK202611260002` | Número de pedido de la plataforma. **Único**: `LK` + fecha `yyyymmdd` + secuencia de 4 cifras. |
-| 2 | `codigoCliente` | texto (≤ 20) | `430000001` | Código de cliente en Sage (la farmacia). |
-| 3 | `numeroPedidoOrigen` | texto (≤ 10) | `DEMO937170` | Número que asigna el programa de la farmacia. Informativo. |
-| 4 | `fechaPedido` | `dd/MM/yyyy HH:mm:ss` | `26/11/2026 10:55:37` | Fecha y hora del pedido, **hora de España**. |
-| 5 | `linea` | entero | `1` | Número de línea dentro del pedido. |
-| 6 | `codigoArticulo` | texto (≤ 20) | `650001` | `CodigoArticulo` de Sage. |
-| 7 | `cantidad` | entero > 0 | `2` | **Unidades a servir.** |
-| 8 | `observaciones` | texto (≤ 1000) | `Entregar antes de las 12` | Observaciones del pedido (se repiten en cada fila; pueden ir vacías). |
-
-Los campos 1–4 y 8 son del pedido y se repiten en todas sus filas. Así cada fila se entiende sola
-y el fichero se puede importar como una tabla.
+**Sage crea la línea del pedido con «pedidas − falta».** Si todo está en falta (`001001`), la línea no entra en el
+pedido de Sage. Comprobado en Sage: `005003` → línea de 2 unidades; `001000` → 1 unidad; `001001` → no aparece.
 
 ## 5. Reglas
 
-- **Solo se envían unidades servibles.** La plataforma comprueba el stock (almacenes 000 y 001) al recibir
-  el pedido. Lo que no hay se le dice a la farmacia como falta y **no aparece en el fichero**.
-  Una línea sin nada que servir no se escribe; un pedido sin nada que servir no genera fichero.
-- **Sin precios.** El fichero no lleva precios ni descuentos: se aplican las condiciones de Sage del cliente.
-- **Textos limpios.** Los textos libres nunca contienen `;`, saltos de línea ni tabuladores
-  (se cambian por un espacio), así que una fila nunca se parte.
-- **Un mismo artículo puede aparecer en dos líneas** del mismo pedido (con números de `linea` distintos).
-- **`numeroPedido` no se repite nunca.** Si por cualquier motivo llegara dos veces el mismo, Sage debe
-  ignorar el segundo.
+- La falta la calcula la plataforma al recibir el pedido: stock de Sage (almacenes 000 y 001) menos lo que ya está
+  en ficheros pendientes de importar. La farmacia ve en la web lo que se sirve y lo que falta.
+- **Las líneas todo en falta también se escriben** (como hace el canal actual). Un pedido sin nada que servir no
+  genera fichero.
+- Máximo **999 unidades** por línea (3 cifras): la web y la API no dejan pedir más. El máximo histórico en Sage es 900.
+- Solo artículos con **código de 6 cifras** (casi todos: 38.904). Los demás (`GASTOS…`, `DEV-0`, `IVA1`…) no se
+  ofrecen en la web.
+- **No lleva** número de pedido, fecha, observaciones ni precios: el formato no tiene sitio. Se aplican las
+  condiciones de Sage del cliente.
 
-## 6. Qué tiene que hacer Sage
+## 6. Ejemplo
 
-1. Leer cada 4 minutos los `*.txt` de `\Fedicomv3\` (nunca los `*.tmp`).
-2. Crear el pedido de venta del cliente `codigoCliente` con sus líneas, **guardando `numeroPedido`
-   en el campo `SuPedido`** del pedido. Así la plataforma puede encontrar después el pedido y su albarán en Sage
-   (solo lectura) para avisar a la farmacia de que está servido.
-3. **Mover el fichero a `\Historico\` con el mismo nombre.** La plataforma busca el fichero allí por su
-   nombre para marcar el pedido como «Recibido en almacén».
-4. Si un fichero no se puede importar: **moverlo a `\Errores\`** (no borrarlo ni dejarlo en la carpeta,
-   para que no se reintente cada 4 minutos). La plataforma lo marcará «En revisión» y avisará a Larokifarm.
-
-## 7. Ejemplo
-
-`PED_LK202611260003.txt`:
+`0002_221226_081651_000.ped` (Laguna pide 5 de 206487 y solo hay 2; 4 de 001275; 1 de 173384, sin stock):
 
 ```
-numeroPedido;codigoCliente;numeroPedidoOrigen;fechaPedido;linea;codigoArticulo;cantidad;observaciones
-LK202611260003;430000001;PV00001234;26/11/2026 11:02:15;1;650001;2;Entregar antes de las 12
-LK202611260003;430000001;PV00001234;26/11/2026 11:02:15;2;650004;5;Entregar antes de las 12
-LK202611260003;430000001;PV00001234;26/11/2026 11:02:15;4;650007;1;Entregar antes de las 12
+430000001206487005003
+430000001001275004000
+430000001173384001001
 ```
 
-(La línea 3 no aparece: no había existencias de ese artículo.)
+## 7. Preguntas para el responsable de Sage
 
-## 8. Preguntas para el responsable de Sage
-
-1. ¿Le va bien **texto `.txt` con `;` y UTF-8**? Si el importador necesita otra codificación (Windows-1252)
-   u otro formato, se cambia en la plataforma sin problema.
-2. ¿Qué **serie / tipo de pedido de venta** hay que usar para estos pedidos?
-3. ¿El `codigoCliente` es directamente el código de cliente de Sage (`430000001`…), o hay que traducirlo?
-4. ¿Hace falta enviar el **almacén** (000 / 001) en cada línea, o lo decide Sage?
-5. ¿Le sirve la carpeta `\Errores\` para los pedidos que no se puedan importar?
-6. ¿Se puede guardar nuestro `numeroPedido` en **`SuPedido`** del pedido de Sage? (Hoy va vacío.)
-7. ¿Sage puede **guardar el PDF de cada albarán en una carpeta** (p. ej. `\\WMSLAROKIFARM\Fedicomv3\Albaranes\`),
-   con el número de albarán en el nombre? La plataforma lo adjuntaría al pedido.
-8. ¿Algún dato más que necesite Sage o Mecalux (ruta de reparto, fecha de servicio…)?
+1. ¿El importador acepta **`0002`** como primer bloque, o significa algo (canal, empresa, concentrador)? ¿Qué código usamos?
+2. ¿Dejamos los ficheros en la **misma carpeta** `\\wmslarokifarm\Conc_files\` o en una propia?
+3. Si un fichero no se puede importar, ¿dónde lo deja Sage? (Para marcarlo «Revisar».)
+4. ¿Sage puede **guardar el PDF de cada albarán en una carpeta**, con el número de albarán en el nombre?
 
 ---
 
-*Formato v2. Si cambia, se sube la versión y se avisa antes de aplicarlo. Implementación:
-`apps/api/src/pedidos/fichero-pedido.writer.ts` (`contenidoFichero`).*
+*Formato v3. Si cambia, se sube la versión. Implementación: `apps/api/src/pedidos/fichero-pedido.writer.ts`
+(`contenidoFichero` y `FicheroPedidoPedWriter`). Las devoluciones siguen en `DEV_<n>.txt`
+(`docs/formato-fichero-devolucion.md`): no hay ejemplo real de cómo las importa Sage hoy.*

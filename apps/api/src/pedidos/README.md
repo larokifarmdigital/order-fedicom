@@ -21,7 +21,7 @@ pedidos.service.ts           crear():
         ├─ ¿reintento?        mismo numeroPedidoOrigen → el original               (pedidos.repository.ts)
         ├─ resolverLineas()   stock real → lo que se sirve y lo que falta          (reparto-stock.ts)
         ├─ guardar()          BD propia, estado ENVIANDO                           (pedidos.repository.ts)
-        └─ enviarASage()      fichero PED_<número>.txt en la carpeta               (fichero-pedido.writer.ts)
+        └─ enviarASage()      fichero 0002_…_NNN.ped en la carpeta                 (fichero-pedido.writer.ts)
                                                        │
 recogida-sage.watcher.ts     cada 30 s: ¿Sage lo movió a History? → RECOGIDO; ¿desapareció? → REVISAR
 ```
@@ -35,7 +35,7 @@ recogida-sage.watcher.ts     cada 30 s: ¿Sage lo movió a History? → RECOGIDO
 | 3 | `reparto-stock.ts` | **La regla del negocio**: cuánto se sirve con el stock real. Función pura |
 | 4 | `pedido.schema.ts` | Formato de lo que llega (zod) y su traducción a errores FEDICOM |
 | 5 | `pedidos.repository.ts` | Guardar y leer en la BD propia; unidades pendientes de importar |
-| 6 | `fichero-pedido.writer.ts` | El fichero `PED_….txt` para Sage (formato: `docs/formato-fichero-pedido.md`) |
+| 6 | `fichero-pedido.writer.ts` | El fichero `.ped` para Sage (formato: `docs/formato-fichero-pedido.md`) |
 | 7 | `recogida-sage.watcher.ts` | El vigilante de la carpeta |
 | 8 | `pedidos.module.ts` | Une todo (NestJS) |
 

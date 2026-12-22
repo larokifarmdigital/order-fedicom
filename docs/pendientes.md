@@ -2,8 +2,9 @@
 
 ## Bloqueantes (del cliente)
 
-- [x] **Formato del fichero de pedido**: lo definimos nosotros (confirmado por Pedro). Propuesta v1 en `docs/formato-fichero-pedido.md` (CSV `;`, implementado en `FicheroPedidoCsvWriter`).
-- [ ] Enviar `docs/formato-fichero-pedido.md` a quien configure la importación en Sage y que responda sus preguntas (sección 8). ¿Quién es?
+- [x] **Formato del fichero de pedido**: v3 = el mismo `.ped` que Sage ya importa del canal actual (deducido de ficheros reales), prefijo `0002`. `docs/formato-fichero-pedido.md`, implementado en `FicheroPedidoPedWriter`.
+- [ ] Confirmar con el responsable de Sage el prefijo `0002` y la carpeta (preguntas del apartado 7 del formato).
+- [ ] Enviar `docs/formato-fichero-pedido.md` a quien configure la importación en Sage y que responda sus preguntas (apartado 7). ¿Quién es?
 - [x] **Quién mueve el fichero a `\Historico\`**: Sage, al importarlo (confirmado). Sage pasa el pedido a Mecalux.
 - [x] Carpetas nuevas y separadas de v1/v2: `\\WMSLAROKIFARM\Fedicomv3\` y `\Historico\`. Las crea Rafa al empezar las pruebas.
 - [x] No hay Sage de pruebas: las primeras pruebas reales serán pedidos pequeños, avisando al almacén.
@@ -27,7 +28,7 @@
 - [x] BD propia para pedidos (Kysely + SQLite). F1.
 - [ ] Pasar los usuarios a la BD propia (con el panel de administración, F6). Hoy siguen en `data/usuarios.json`.
 - [ ] Decidir si la BD propia se queda en SQLite o pasa a una base nueva en el SQL Server (cuando exista la VM).
-- [ ] Writer del fichero con el formato real.
+- [x] Writer del fichero con el formato real (`.ped`).
 - [x] Devoluciones (FEDICOM 5.4): API (`POST/GET /api/devoluciones`, 201/206 con líneas rechazadas) + pantallas «Devoluciones» y «Nueva devolución». La farmacia elige el albarán de una lista leída de Sage (búsqueda por nº o artículo); no tiene que saber el número.
 - [ ] Estado «Abonada» con el número de abono, cuando Sage guarde nuestro `numeroDevolucion` (pregunta 5 del formato de devolución).
 - [ ] Panel de administración: farmacias y usuarios, pedidos con su estado, errores, estado de conexión con Sage y carpeta.

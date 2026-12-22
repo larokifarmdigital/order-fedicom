@@ -38,7 +38,7 @@ pnpm preparar
 
   ```
   LarokifarmOrders\
-  ├── Orders\        pedidos nuevos (PED_<número>.txt)  ← PROVISIONAL
+  ├── Orders\        pedidos nuevos (0002_ddmmaa_hhmmss_NNN.ped)  ← PROVISIONAL
   │   ├── History\   Sage mueve aquí lo que ha importado
   │   └── Errors\    Sage mueve aquí lo que no ha podido importar
   ├── Returns\       devoluciones nuevas (DEV_<número>.txt), con History\ y Errors\  ← PROVISIONAL
@@ -72,7 +72,7 @@ pnpm start
   sigue funcionando. Para pararla: `Ctrl + C` en esa ventana.
 
 **Probar**: en el navegador de la VM, <http://localhost:3100> → entra con `laguna` / `demo1234`.
-Al enviar un pedido aparece `PED_LK….txt` en `Escritorio\LarokifarmOrders\Orders\`.
+Al enviar un pedido aparece `0002_….ped` en `Escritorio\LarokifarmOrders\Orders\`.
 
 ## 5. Acceso desde otros equipos (tu portátil, las farmacias por la VPN)
 
@@ -112,7 +112,7 @@ la carpeta donde Sage mueve los pedidos importados (confirmarla con el responsab
 La carpeta `Data\` del Escritorio se queda donde está (es el historial de la plataforma, no de Sage).
 Las carpetas `Orders\` y `Returns\` del Escritorio ya no se usan; se pueden borrar cuando no quede nada pendiente en ellas.
 
-> **Antes de cambiar**: confirmar con el responsable de Sage que el importador ya lee `*.txt` de esa carpeta.
+> **Antes de cambiar**: confirmar con el responsable de Sage que el importador lee los `*.ped` con prefijo `0002` de esa carpeta (las devoluciones siguen en `DEV_….txt`).
 > Si no, los pedidos se quedarán ahí sin llegar al almacén.
 
 ## 7. Usuarios de las farmacias

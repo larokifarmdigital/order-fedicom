@@ -65,7 +65,7 @@ export const useCarritoStore = create<CarritoState>()(
       cambiarCantidad: (codigo, cantidad) =>
         set((s) => ({
           lineas: s.lineas.map((l) =>
-            l.codigoArticulo === codigo ? { ...l, cantidad: Math.max(1, Math.min(9999, Math.floor(cantidad) || 1)) } : l,
+            l.codigoArticulo === codigo ? { ...l, cantidad: Math.max(1, Math.min(999, Math.floor(cantidad) || 1)) } : l,
           ),
           numeroOrigen: null,
           enviado: null,
@@ -79,8 +79,8 @@ export const useCarritoStore = create<CarritoState>()(
           const lineas = [...s.lineas];
           for (const n of nuevas) {
             const i = lineas.findIndex((l) => l.codigoArticulo === n.codigoArticulo);
-            if (i >= 0) lineas[i] = { ...lineas[i], cantidad: Math.min(9999, lineas[i].cantidad + n.cantidad) };
-            else lineas.push({ ...n, cantidad: Math.max(1, Math.min(9999, n.cantidad)) });
+            if (i >= 0) lineas[i] = { ...lineas[i], cantidad: Math.min(999, lineas[i].cantidad + n.cantidad) };
+            else lineas.push({ ...n, cantidad: Math.max(1, Math.min(999, n.cantidad)) });
           }
           return { lineas, numeroOrigen: null, enviado: null };
         }),

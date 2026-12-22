@@ -111,7 +111,7 @@ Sin acceso a Sage (fuera de la oficina): `SAGE_MODO=csv` en `apps/api/.env` usa 
 ## 7. Reglas que no se rompen
 
 - Sage **solo lectura**. Los pedidos y devoluciones entran a Sage **solo por fichero**.
-- Ficheros **atómicos** (`.tmp` → `.txt`): Sage nunca lee uno a medias (`common/carpeta-sage.ts`).
+- Ficheros **atómicos** (`.tmp` → `.ped` / `.txt`): Sage nunca lee uno a medias (`common/carpeta-sage.ts`).
 - Una farmacia solo ve y crea lo **suyo** (`codigoCliente` del token). El admin consulta todo pero no crea.
 - Rutas, campos y códigos FEDICOM se copian **tal cual** del PDF.
 - TypeScript estricto, sin `any`; imports con `.js`; comentarios en español.

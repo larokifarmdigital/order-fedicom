@@ -62,7 +62,7 @@ export class FicheroDevolucionTxtWriter implements FicheroDevolucionWriter {
   }
 
   async escribir(d: DevolucionGuardada): Promise<void> {
-    await escribirAtomico(this.opciones, `DEV_${d.numeroDevolucion}`, contenidoFicheroDevolucion(d));
+    await escribirAtomico(this.opciones, this.nombreFichero(d.numeroDevolucion), contenidoFicheroDevolucion(d));
   }
 
   async ubicar(nombreFichero: string): Promise<UbicacionFichero> {

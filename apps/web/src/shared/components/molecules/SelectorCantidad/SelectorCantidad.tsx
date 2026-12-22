@@ -27,7 +27,7 @@ const botonClase =
  * − [n] +. Con teclado se teclea la cantidad directamente en el campo
  * (los botones − y + quedan fuera del Tab para no triplicar las paradas en cada fila).
  */
-export function SelectorCantidad({ valor, onCambiar, etiqueta, min = 1, max = 9999, enfocar = false, onConfirmar, onTecla }: Props) {
+export function SelectorCantidad({ valor, onCambiar, etiqueta, min = 1, max = 999, enfocar = false, onConfirmar, onTecla }: Props) {
   // Lo que se está tecleando: permite borrar el campo para escribir otra cantidad.
   const [borrador, setBorrador] = useState<string | null>(null);
   const valida = (n: number) => Number.isInteger(n) && n >= min && n <= max;

@@ -5,7 +5,8 @@ import { fedicomError, type ErrorFedicom } from '@larokifarm/fedicom';
 const lineaEntrada = z.object({
   orden: z.number().int().min(0).optional(),
   codigoArticulo: z.string().trim().min(1).max(20),
-  cantidad: z.number().int().positive().max(9999),
+  // Máximo 999: el fichero .ped de Sage tiene 3 cifras para las unidades.
+  cantidad: z.number().int().positive().max(999),
   observaciones: z.string().max(500).optional(),
 });
 

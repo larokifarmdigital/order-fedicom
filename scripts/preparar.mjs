@@ -63,7 +63,7 @@ writeFileSync(
   [
     'Plataforma de pedidos FEDICOM v3 - Larokifarm',
     '',
-    'Orders\\          Pedidos nuevos (un fichero PED_<numero>.txt por pedido). Los recoge Sage.',
+    'Orders\\          Pedidos nuevos (un fichero 0002_ddmmaa_hhmmss_NNN.ped por pedido). Los recoge Sage.',
     'Orders\\History\\ Sage mueve aquí los pedidos que ya ha importado.',
     'Orders\\Errors\\  Sage mueve aquí los pedidos que no ha podido importar.',
     'Returns\\         Devoluciones nuevas (DEV_<numero>.txt), con History\\ y Errors\\ igual que los pedidos.',

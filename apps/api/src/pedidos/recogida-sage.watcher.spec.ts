@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abrirSqlite, migrar, type Db } from '../db/conexion.js';
-import { FicheroPedidoTxtWriter } from './fichero-pedido.writer.js';
+import { FicheroPedidoPedWriter } from './fichero-pedido.writer.js';
 import { PedidosSqlRepository, type EstadoPedido } from './pedidos.repository.js';
 import { MARGEN_ENVIANDO_MS, RecogidaSageWatcher } from './recogida-sage.watcher.js';
 
@@ -25,7 +25,7 @@ describe('RecogidaSageWatcher', () => {
       fechaPedido: creado.toISOString(),
       estado,
       fichero: `PED_${numero}.txt`,
-      lineas: [{ orden: 1, codigoArticulo: 'A', cantidad: 1, cantidadFalta: 0 }],
+      lineas: [{ orden: 1, codigoArticulo: '650001', cantidad: 1, cantidadFalta: 0 }],
     });
   }
   const estado = async (numero: string) => (await repo.buscar(numero))?.estado;
@@ -41,7 +41,7 @@ describe('RecogidaSageWatcher', () => {
     await mkdir(historico, { recursive: true });
     vigilante = new RecogidaSageWatcher(
       repo,
-      new FicheroPedidoTxtWriter({ dir: carpeta, historicoDir: historico, tiempoLimiteMs: 2000 }),
+      new FicheroPedidoPedWriter({ prefijo: '0002', dir: carpeta, historicoDir: historico, tiempoLimiteMs: 2000 }),
     );
   });
 
@@ -105,7 +105,7 @@ describe('RecogidaSageWatcher', () => {
   it('sin histórico configurado, un ENVIANDO reciente no se da por RECOGIDO', async () => {
     const sinHistorico = new RecogidaSageWatcher(
       repo,
-      new FicheroPedidoTxtWriter({ dir: carpeta, historicoDir: '', tiempoLimiteMs: 2000 }),
+      new FicheroPedidoPedWriter({ prefijo: '0002', dir: carpeta, historicoDir: '', tiempoLimiteMs: 2000 }),
     );
     await crearPedido('LK202611250001', 'ENVIANDO');
     await sinHistorico.comprobar(new Date(creado.getTime() + 60_000));

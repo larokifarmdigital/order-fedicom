@@ -29,3 +29,7 @@ next-env.d.ts
 
 # Notas personales (mensajes, borradores). No se suben a Git.
 notas/
+
+# Ficheros .ped reales de Sage (datos de farmacias). No se suben a Git.
+*.ped
+/0001_*

@@ -62,6 +62,8 @@ export class SageSqlAdapter implements SagePort, OnModuleDestroy {
         AND a.DescripcionArticulo NOT LIKE 'xxx%'
         AND a.DescripcionArticulo NOT LIKE 'nooo%'
         AND a.PrecioVenta > 0
+        -- El fichero .ped de Sage solo admite códigos de 6 cifras (los demás son gastos, ajustes…).
+        AND a.CodigoArticulo LIKE '[0-9][0-9][0-9][0-9][0-9][0-9]'
         ${filtro}
       GROUP BY a.CodigoArticulo, a.DescripcionArticulo, f.Descripcion, a.PrecioVenta, a.PrecioVentaPublico
       ORDER BY a.DescripcionArticulo`;

@@ -127,7 +127,7 @@ export class PedidosService {
       numeroPedidoOrigen: entrada.numeroPedidoOrigen,
       fechaPedido: ahora.toISOString(),
       estado: hayServicio ? 'ENVIANDO' : 'SIN_SERVICIO',
-      fichero: hayServicio ? this.fichero.nombreFichero(numeroPedido) : null,
+      fichero: hayServicio ? this.fichero.nombreFichero(numeroPedido, ahora) : null,
       observaciones: entrada.observaciones,
       lineas,
     };

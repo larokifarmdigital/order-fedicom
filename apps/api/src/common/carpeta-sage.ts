@@ -44,14 +44,13 @@ export function limpio(texto: string | undefined): string {
 }
 
 /**
- * Escritura atómica: se escribe como `<base>.tmp` y se renombra a `<base>.txt` al terminar,
- * para que Sage nunca lea un fichero a medio escribir (el importador solo debe leer *.txt).
- * Sin ".txt" en el nombre temporal: así ningún filtro *.txt lo coge.
+ * Escritura atómica: se escribe como `<nombre>.tmp` y se renombra a `<nombre>` al terminar,
+ * para que Sage nunca lea un fichero a medio escribir (el importador solo lee *.ped / *.txt, nunca *.tmp).
  * Lanza TiempoAgotadoError si la carpeta no responde a tiempo.
  */
-export async function escribirAtomico(op: OpcionesCarpeta, base: string, contenido: string): Promise<void> {
-  const destino = join(op.dir, `${base}.txt`);
-  const tmp = join(op.dir, `${base}.tmp`);
+export async function escribirAtomico(op: OpcionesCarpeta, nombre: string, contenido: string): Promise<void> {
+  const destino = join(op.dir, nombre);
+  const tmp = join(op.dir, `${nombre}.tmp`);
   const tarea = (async () => {
     try {
       await mkdir(op.dir, { recursive: true });
@@ -63,7 +62,7 @@ export async function escribirAtomico(op: OpcionesCarpeta, base: string, conteni
       throw e;
     }
   })();
-  await conTiempoLimite(tarea, op.tiempoLimiteMs, `Escribir ${base}.txt`);
+  await conTiempoLimite(tarea, op.tiempoLimiteMs, `Escribir ${nombre}`);
 }
 
 /** Lanza error si la carpeta no es accesible (así nunca se confunde "carpeta caída" con "fichero recogido"). */

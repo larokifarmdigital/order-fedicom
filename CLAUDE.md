@@ -1,6 +1,6 @@
 # CLAUDE.md — Plataforma de pedidos FEDICOM v3 · Larokifarm
 
-Última actualización: 2026-12-21
+Última actualización: 2026-12-22
 
 Contexto permanente del proyecto para Claude Code. Léelo entero antes de proponer o cambiar nada.
 
@@ -17,7 +17,7 @@ Flujo de un pedido:
 ```
 Farmacia (navegador, por VPN) → API NestJS → consulta stock en SQL Server (Sage 200c, solo lectura)
                                           → guarda el pedido en su BD
-                                          → escribe un FICHERO en \\WMSLAROKIFARM\Fedicomv3\
+                                          → escribe un FICHERO .ped en \\WMSLAROKIFARM\Fedicomv3\
 Sage 200c lee esa carpeta cada 4 min → pasa el pedido a Mecalux (almacén) → el fichero va a \Historico\
 ```
 
@@ -105,4 +105,4 @@ pnpm test           # tests de la API (Vitest)
 
 ## Estado y pendientes
 
-Ver `docs/pendientes.md`. **Devoluciones** (FEDICOM 5.4) en `apps/api/src/devoluciones/` (mismo patrón que pedidos: Mutex, ENVIANDO→EN_CARPETA→RECOGIDO/REVISAR, fichero `DEV_<n>.txt`, vigilante); valida cada línea contra el albarán de Sage (solo lectura, `SagePort.albaran`): existe y es del cliente, artículo y línea (`ordenLineaAlbaran`), no más de lo servido menos lo ya devuelto, plazo `DEVOLUCIONES_PLAZO_DIAS`, motivos 11 y 13 no habilitados. Responde una lista: 201, o 206 con las líneas rechazadas en otra devolución sin número. Formato: `docs/formato-fichero-devolucion.md`. Carpetas comunes con pedidos en `common/carpeta-sage.ts`. El **formato del fichero de pedido** lo definimos nosotros: `docs/formato-fichero-pedido.md` (v2, `.txt` con campos separados por `;`), implementado en `apps/api/src/pedidos/fichero-pedido.writer.ts`. Si cambia el formato, cambiar los dos y subir la versión.
+Ver `docs/pendientes.md`. **Devoluciones** (FEDICOM 5.4) en `apps/api/src/devoluciones/` (mismo patrón que pedidos: Mutex, ENVIANDO→EN_CARPETA→RECOGIDO/REVISAR, fichero `DEV_<n>.txt`, vigilante); valida cada línea contra el albarán de Sage (solo lectura, `SagePort.albaran`): existe y es del cliente, artículo y línea (`ordenLineaAlbaran`), no más de lo servido menos lo ya devuelto, plazo `DEVOLUCIONES_PLAZO_DIAS`, motivos 11 y 13 no habilitados. Responde una lista: 201, o 206 con las líneas rechazadas en otra devolución sin número. Formato: `docs/formato-fichero-devolucion.md`. Carpetas comunes con pedidos en `common/carpeta-sage.ts`. El **fichero de pedido** usa el formato `.ped` que Sage ya importa del canal FEDICOM v1/v2 (formato v3, `docs/formato-fichero-pedido.md`): nombre `<prefijo>_ddmmaa_hhmmss_NNN.ped`, con prefijo `PEDIDOS_PREFIJO_FICHERO` (por defecto `0002`; **`0001` es el canal actual, nunca usarlo**); contenido en líneas de ancho fijo de 21 caracteres `codigoCliente(9)+codigoArticulo(6)+pedidas(3)+falta(3)`, CRLF. Sage crea la línea con `pedidas − falta` (queda en `CabeceraPedidoCliente.Ruta`). Implementado en `apps/api/src/pedidos/fichero-pedido.writer.ts` (`FicheroPedidoPedWriter`; `escribirAtomico` recibe el nombre completo). Consecuencias: máximo **999 unidades por línea** (schema y web) y el catálogo SQL solo ofrece artículos con código de **6 dígitos**. Si cambia el formato, cambiar doc y writer y subir la versión. Los `.ped` reales contienen datos de farmacias: están en `.gitignore` (`*.ped`, `/0001_*`), no commitearlos. Las devoluciones siguen en `DEV_<n>.txt`.

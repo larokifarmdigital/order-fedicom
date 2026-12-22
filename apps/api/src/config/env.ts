@@ -42,6 +42,8 @@ const esquema = z
     PEDIDOS_DIR: z.string().default('./tmp/orders'),
     // Vacío = no se comprueba el histórico (lo que desaparece de la carpeta se da por recogido).
     PEDIDOS_HISTORICO_DIR: z.string().default('./tmp/orders/History'),
+    // Primer bloque del nombre del .ped (4 cifras). 0001 es el canal FEDICOM actual: no usarlo.
+    PEDIDOS_PREFIJO_FICHERO: z.string().regex(/^\d{4}$/, '4 cifras, p. ej. 0002').default('0002'),
     PEDIDOS_COMPROBAR_SEG: z.coerce.number().int().min(5).default(30),
     PEDIDOS_TIEMPO_LIMITE_MS: z.coerce.number().int().min(1000).default(10_000),
 
