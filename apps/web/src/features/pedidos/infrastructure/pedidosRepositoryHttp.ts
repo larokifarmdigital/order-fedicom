@@ -33,8 +33,8 @@ export async function crearPedido(pedido: Pedido): Promise<PedidoRespuesta> {
   return pedidoSchema.parse(data);
 }
 
-/** Propio — GET /pedidos (historial) */
+/** Propio — GET /web/pedidos (historial) */
 export async function historialPedidos(limite = 50): Promise<PedidoRespuesta[]> {
-  const { data } = await privateApi.get('/pedidos', { params: { limite } });
+  const { data } = await privateApi.get('/web/pedidos', { params: { limite } });
   return z.array(pedidoSchema).parse(data);
 }

@@ -56,6 +56,60 @@ export interface AlbaranEnBruto {
   columnasOcultas: number;
 }
 
+/** Línea de un albarán con precios e impuestos, para FEDICOM 5.6. Sin costes ni márgenes. */
+export interface LineaAlbaranCompletaSage {
+  orden: number;
+  codigoArticulo: string;
+  descripcion: string;
+  unidades: number;
+  unidadesRegalo: number;
+  /** Precio unitario a la farmacia (Precio). */
+  precio: number;
+  /** PVP actual del artículo (Articulos.PrecioVentaPublico); null si no está. */
+  pvp: number | null;
+  importeBruto: number;
+  /** Sin impuestos, con descuentos. */
+  importeNeto: number;
+  baseIva: number;
+  porcentajeIva: number;
+  cuotaIva: number;
+  porcentajeRecargo: number;
+  cuotaRecargo: number;
+  /** Partida (lote); null si no tiene. */
+  lote: string | null;
+  codigoAlmacen: string | null;
+  /** Pedido de Sage de la línea («Serie/Número») y su Ruta (fichero de origen); null si no viene de un pedido. */
+  numeroPedido: string | null;
+  rutaPedido: string | null;
+}
+
+export interface AlbaranCompletoSage {
+  /** «Serie/Número», como en AlbaranSage. */
+  numeroAlbaran: string;
+  /** dd/MM/yyyy */
+  fechaAlbaran: string;
+  /** «Serie/Número» de la factura; null si aún no está facturado. */
+  numeroFactura: string | null;
+  fechaFactura: string | null;
+  lineas: LineaAlbaranCompletaSage[];
+}
+
+/** Búsqueda de albaranes de FEDICOM 5.6. Fechas yyyy-mm-dd. */
+export interface FiltroAlbaranes {
+  codigoCliente: string;
+  desde: string;
+  hasta?: string;
+  /** «Serie/Número» o solo el número. */
+  numeroAlbaran?: string;
+  fechaAlbaran?: string;
+  /** Pedido de Sage («Serie/Número»). */
+  numeroPedidoSage?: string;
+  /** Nombre del fichero .ped del que salió el pedido (CabeceraPedidoCliente.Ruta termina en él). */
+  ficheroPedido?: string;
+  offset: number;
+  limit: number;
+}
+
 export interface SagePort {
   /** Busca por texto en descripción o código. Máximo `limite` resultados. */
   buscarArticulos(texto: string, limite: number): Promise<ArticuloSage[]>;
@@ -72,7 +126,9 @@ export interface SagePort {
   albaran(codigoCliente: string, numeroAlbaran: string, fechaAlbaran: string): Promise<AlbaranSage | null>;
   /** SOLO PRUEBAS (MOSTRAR_DATOS_SAGE): todas las columnas del albarán y sus líneas, sin las privadas. */
   albaranEnBruto(codigoCliente: string, numeroAlbaran: string, fechaAlbaran: string): Promise<AlbaranEnBruto | null>;
-  /** Comprueba la conexión (para /api/salud). */
+  /** FEDICOM 5.6: albaranes de la farmacia con líneas, precios e impuestos, más recientes primero, y cuántos hay en total. */
+  albaranesCompletos(filtro: FiltroAlbaranes): Promise<{ total: number; albaranes: AlbaranCompletoSage[] }>;
+  /** Comprueba la conexión (para /api/web/salud). */
   comprobarConexion(): Promise<boolean>;
 }
 

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { resolve } from 'node:path';
 import { env } from '../config/env.js';
-import { AlbaranesController } from './albaranes.controller.js';
+import { AlbaranesDevolucionController } from './albaranes.controller.js';
 import { DevolucionesController } from './devoluciones.controller.js';
 import { DEVOLUCIONES_REPOSITORY, DevolucionesSqlRepository } from './devoluciones.repository.js';
 import { DevolucionesService } from './devoluciones.service.js';
@@ -10,7 +10,7 @@ import { FICHERO_DEVOLUCION_WRITER, FicheroDevolucionTxtWriter } from './fichero
 
 /** Devoluciones (FEDICOM 5.4): mismo esquema que los pedidos, con su propia carpeta para Sage. */
 @Module({
-  controllers: [DevolucionesController, AlbaranesController],
+  controllers: [DevolucionesController, AlbaranesDevolucionController],
   providers: [
     DevolucionesService,
     DevolucionesWatcher,

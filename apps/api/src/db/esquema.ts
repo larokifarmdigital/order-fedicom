@@ -63,9 +63,29 @@ export interface TablaDevolucionLineas {
   observaciones: string | null;
 }
 
+/** FEDICOM 5.7: una línea confirmada de un albarán recibido. */
+export interface TablaConfirmacionesAlbaran {
+  codigo_cliente: string;
+  /** «Serie/Número» de Sage */
+  numero_albaran: string;
+  /** dd/MM/yyyy */
+  fecha_albaran: string;
+  /** Tal como lo mandó la farmacia (CN7). */
+  codigo_articulo: string;
+  /** CodigoArticulo de Sage (CN6). */
+  codigo_sage: string;
+  lote: string | null;
+  /** dd/MM/yyyy */
+  fecha_caducidad: string | null;
+  usuario: string;
+  /** ISO 8601 */
+  fecha_confirmacion: string;
+}
+
 export interface BaseDatos {
   pedidos: TablaPedidos;
   pedido_lineas: TablaPedidoLineas;
   devoluciones: TablaDevoluciones;
   devolucion_lineas: TablaDevolucionLineas;
+  confirmaciones_albaran: TablaConfirmacionesAlbaran;
 }

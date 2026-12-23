@@ -78,6 +78,17 @@ export const ERRORES_LINEA_PEDIDO = {
   'LIN-PED-ERR-999': 'Error genérico y no tipificado',
 } as const;
 
+/** 8.5 Códigos de impuesto */
+export const TIPOS_IMPUESTO = {
+  'IVA-GENERAL': 'Impuesto sobre el Valor Añadido (España) General',
+  'IVA-REDUCIDO': 'Impuesto sobre el Valor Añadido (España) Reducido',
+  'IVA-SUPERREDUCIDO': 'Impuesto sobre el Valor Añadido (España) Superreducido',
+  IGIC: 'Impuesto General Indirecto Canario',
+  IPSI: 'Impuesto sobre la Producción, los Servicios y la Importación',
+  'IVA-CERO': 'Sin IVA',
+} as const;
+export type TipoImpuesto = keyof typeof TIPOS_IMPUESTO;
+
 /** 8.6.4 Errores en devoluciones */
 export const ERRORES_DEVOLUCION = {
   'DEV-ERR-001': 'La devolución solicitada no existe',
@@ -99,6 +110,39 @@ export const ERRORES_LINEA_DEVOLUCION = {
   'LIN-DEV-ERR-009': 'La cantidad para devolver excede lo permitido',
   'LIN-DEV-ERR-010': 'El parámetro ordenLineaAlbaran es inválido',
   'LIN-DEV-ERR-999': 'Error genérico y no tipificado',
+} as const;
+
+/** 8.6.6 Errores de albaranes */
+export const ERRORES_ALBARAN = {
+  'ALB-ERR-001': 'El albarán solicitado no existe',
+  'ALB-ERR-002': 'El parámetro "codigoCliente" es inválido',
+  'ALB-ERR-003': 'El parámetro "numeroAlbaran" es inválido',
+  'ALB-ERR-004': 'El parámetro "fechaAlbaran" es inválido',
+  'ALB-ERR-005': 'El parámetro "fechaDesde" es inválido',
+  'ALB-ERR-006': 'El parámetro "fechaHasta" es inválido',
+  'ALB-ERR-007': 'El parámetro "offset" es inválido',
+  'ALB-ERR-008': 'El parámetro "limit" es inválido',
+  'ALB-ERR-009': 'El intervalo entre el parámetro "fechaDesde" y "fechaHasta" no puede ser superior a un año.',
+  'ALB-ERR-999': 'Error genérico y no tipificado',
+} as const;
+
+/** 8.6.8 Errores de retorno de lotes y caducidades (confirmación de albarán) */
+export const ERRORES_CONFIRMACION = {
+  'CONF-ERR-001': 'El parámetro "numeroAlbaran" es inválido',
+  'CONF-ERR-002': 'El parámetro "fechaAlbaran" es inválido',
+  'CONF-ERR-003': 'El albarán no existe',
+  'CONF-ERR-004': 'El parámetro "líneas" es invalido',
+  'CONF-ERR-999': 'Error genérico y no tipificado',
+} as const;
+
+/** 8.6.9 Errores en líneas de retorno de lotes y caducidades */
+export const ERRORES_LINEA_CONFIRMACION = {
+  'LIN-CONF-ERR-001': 'El parámetro "codigoArticulo" es inválido',
+  'LIN-CONF-ERR-002': 'El parámetro "lote" es inválido',
+  'LIN-CONF-ERR-003': 'El parámetro "fechaCaducidad" es inválido',
+  'LIN-CONF-ERR-004': 'La línea ya ha sido recibida anteriormente',
+  'LIN-CONF-ERR-005': 'El articulo no se encuentra en el albarán indicado',
+  'LIN-CONF-ERR-999': 'Error genérico y no tipificado',
 } as const;
 
 /** 8.7.1 Incidencias en pedidos */
@@ -141,6 +185,9 @@ export const CODIGOS_FEDICOM = {
   ...ERRORES_LINEA_PEDIDO,
   ...ERRORES_DEVOLUCION,
   ...ERRORES_LINEA_DEVOLUCION,
+  ...ERRORES_ALBARAN,
+  ...ERRORES_CONFIRMACION,
+  ...ERRORES_LINEA_CONFIRMACION,
   ...INCIDENCIAS_PEDIDO,
   ...INCIDENCIAS_LINEA_PEDIDO,
 } as const;

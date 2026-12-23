@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { parse } from 'csv-parse/sync';
 import { aFechaFedicom } from '@larokifarm/fedicom';
 import { env } from '../config/env.js';
-import type { AlbaranEnBruto, AlbaranResumen, AlbaranSage, ArticuloSage, SagePort } from './sage.port.js';
+import type { AlbaranCompletoSage, AlbaranEnBruto, AlbaranResumen, AlbaranSage, ArticuloSage, FiltroAlbaranes, SagePort } from './sage.port.js';
 
 /**
  * ADAPTADOR de desarrollo: lee artículos de un CSV de ejemplo.
@@ -104,6 +104,50 @@ export class SageCsvAdapter implements SagePort {
     const a = await this.albaran(codigoCliente, numeroAlbaran, fechaAlbaran);
     if (!a) return null;
     return { cabecera: { NumeroAlbaran: a.numeroAlbaran, FechaAlbaran: a.fechaAlbaran, CodigoCliente: codigoCliente, Origen: 'datos de ejemplo (SAGE_MODO=csv)' }, lineas: a.lineas.map((l) => ({ ...l })), columnasOcultas: 0 };
+  }
+
+  /** Los albaranes de ejemplo con el precio del CSV, IVA del 4 % y recargo del 0,5 %. */
+  async albaranesCompletos(f: FiltroAlbaranes): Promise<{ total: number; albaranes: AlbaranCompletoSage[] }> {
+    const aIso = (x: string) => x.split('/').reverse().join('-');
+    const precios = new Map(this.articulos.map((a) => [a.codigoArticulo, a]));
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const todos = this.albaranesEjemplo()
+      .filter((x) => aIso(x.fechaAlbaran) >= f.desde && (!f.hasta || aIso(x.fechaAlbaran) <= f.hasta))
+      .filter((x) => f.numeroAlbaran === undefined || x.numeroAlbaran === f.numeroAlbaran || x.numeroAlbaran.endsWith(`/${f.numeroAlbaran}`))
+      .filter((x) => !f.fechaAlbaran || aIso(x.fechaAlbaran) === f.fechaAlbaran)
+      .filter((x) => f.numeroPedidoSage === undefined || x.numeroPedido === f.numeroPedidoSage)
+      .filter(() => f.ficheroPedido === undefined);
+    const albaranes = todos.slice(f.offset, f.offset + f.limit).map((x) => ({
+      numeroAlbaran: x.numeroAlbaran,
+      fechaAlbaran: x.fechaAlbaran,
+      numeroFactura: null,
+      fechaFactura: null,
+      lineas: x.lineas.map((l) => {
+        const a = precios.get(l.codigoArticulo);
+        const importe = r2((a?.precioVenta ?? 0) * l.unidades);
+        return {
+          orden: l.ordenLinea,
+          codigoArticulo: l.codigoArticulo,
+          descripcion: l.descripcion,
+          unidades: l.unidades,
+          unidadesRegalo: 0,
+          precio: a?.precioVenta ?? 0,
+          pvp: a?.pvp ?? null,
+          importeBruto: importe,
+          importeNeto: importe,
+          baseIva: importe,
+          porcentajeIva: 4,
+          cuotaIva: r2(importe * 0.04),
+          porcentajeRecargo: 0.5,
+          cuotaRecargo: r2(importe * 0.005),
+          lote: `L${l.codigoArticulo}`,
+          codigoAlmacen: '001',
+          numeroPedido: x.numeroPedido,
+          rutaPedido: null,
+        };
+      }),
+    }));
+    return { total: todos.length, albaranes };
   }
 
   async comprobarConexion(): Promise<boolean> {

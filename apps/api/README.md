@@ -30,10 +30,11 @@ Farmatic / web ──HTTP──▶ API ──lee (solo SELECT)──▶ SQL Serv
 | `sage/` | Lectura de Sage. **Puerto** + dos adaptadores (SQL real / CSV de ejemplo) | `sage.port.ts` |
 | `catalogo/` | Búsqueda de artículos y disponibilidad | `catalogo.service.ts` |
 | `pedidos/` | Pedidos FEDICOM 5.3 | `pedidos.service.ts` |
-| `devoluciones/` | Devoluciones FEDICOM 5.4 y albaranes | `devoluciones.service.ts`, `reglas-devolucion.ts` |
+| `devoluciones/` | Devoluciones FEDICOM 5.4 (y los albaranes que usa la web para elegir qué devolver) | `devoluciones.service.ts`, `reglas-devolucion.ts` |
+| `albaranes/` | Albaranes FEDICOM 5.6 (Farmatic los descarga) y confirmación de recepción 5.7 | `albaranes.service.ts`, `albaran-fedicom.ts` |
 | `db/` | BD propia: conexión, tablas, migraciones, numeración | `esquema.ts`, `migraciones.ts` |
 | `common/` | Piezas compartidas: errores FEDICOM, Mutex, tiempo límite, **envío de ficheros a Sage** | `envio-sage.ts` |
-| `salud/` | `GET /api/salud` (¿está viva? ¿conecta con Sage?) | — |
+| `salud/` | `GET /api/web/salud` (¿está viva? ¿conecta con Sage?) | — |
 
 ## 3. Cómo viaja una petición (ejemplo: crear un pedido)
 
@@ -84,7 +85,8 @@ entender y de probar; mira sus `*.spec.ts`.
 **Añadir un endpoint propio** (no FEDICOM):
 1. Método en el servicio del módulo (la lógica).
 2. Método en el controlador con `@Get()`/`@Post()` (solo recibe y devuelve).
-3. Comentario `Propio (no FEDICOM)` en el controlador, para no confundirlo con el protocolo.
+3. La ruta **empieza por `web/`** (`/api/web/…`) y lleva el comentario `Propio (no FEDICOM)`: así nunca choca
+   con una ruta del protocolo (`/pedidos`, `/albaranes`…). Todo lo que no lleva `/web/` es FEDICOM.
 4. Test en el `*.spec.ts` del servicio.
 
 **Leer un dato nuevo de Sage:**

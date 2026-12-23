@@ -13,27 +13,27 @@ const limiteHistorial = z.coerce.number().int().min(1).max(200).catch(50);
  * FEDICOM 5.4:
  *  POST /api/devoluciones                    → crear (201 todo correcto · 206 con líneas erróneas). Responde una LISTA.
  *  GET  /api/devoluciones/:numeroDevolucion  → consultar
- * Propio (no FEDICOM):
- *  GET  /api/devoluciones?limite=50          → historial de la farmacia (o de todas si es admin)
+ * Propio (no FEDICOM), con /web/ delante para distinguirlo:
+ *  GET  /api/web/devoluciones?limite=50      → historial de la farmacia (o de todas si es admin)
  */
-@Controller('devoluciones')
+@Controller()
 @UseGuards(JwtGuard)
 export class DevolucionesController {
   constructor(private readonly devoluciones: DevolucionesService) {}
 
-  @Post()
+  @Post('devoluciones')
   async crear(@Body() body: unknown, @Sesion() sesion: SesionToken, @Res({ passthrough: true }) res: Response): Promise<Devolucion[]> {
     const { status, devoluciones } = await this.devoluciones.crear(body, sesion);
     res.status(status);
     return devoluciones;
   }
 
-  @Get()
+  @Get('web/devoluciones')
   historial(@Sesion() sesion: SesionToken, @Query('limite') limite?: string) {
     return this.devoluciones.historial(sesion, limiteHistorial.parse(limite ?? 50));
   }
 
-  @Get(':numeroDevolucion')
+  @Get('devoluciones/:numeroDevolucion')
   consultar(@Param('numeroDevolucion') numero: string, @Sesion() sesion: SesionToken): Promise<Devolucion> {
     return this.devoluciones.consultar(numero, sesion);
   }

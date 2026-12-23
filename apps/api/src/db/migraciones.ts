@@ -90,4 +90,31 @@ export const migraciones: Record<string, Migration> = {
       await db.schema.createIndex('ix_lineas_codigo_sage').on('pedido_lineas').column('codigo_sage').execute();
     },
   },
+  // FEDICOM 5.7: lote y caducidad que la farmacia confirma al recibir un albarán (Sage no se toca).
+  '0004-confirmaciones-albaran': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('confirmaciones_albaran')
+        .addColumn('codigo_cliente', texto(20), (c) => c.notNull())
+        // «Serie/Número» de Sage
+        .addColumn('numero_albaran', texto(30), (c) => c.notNull())
+        // dd/MM/yyyy
+        .addColumn('fecha_albaran', texto(10), (c) => c.notNull())
+        // Tal como lo mandó la farmacia (CN7) y el de Sage (CN6)
+        .addColumn('codigo_articulo', texto(20), (c) => c.notNull())
+        .addColumn('codigo_sage', texto(20), (c) => c.notNull())
+        .addColumn('lote', texto(50))
+        // dd/MM/yyyy
+        .addColumn('fecha_caducidad', texto(10))
+        .addColumn('usuario', texto(50), (c) => c.notNull())
+        // ISO 8601
+        .addColumn('fecha_confirmacion', texto(30), (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createIndex('ix_confirmaciones_albaran')
+        .on('confirmaciones_albaran')
+        .columns(['codigo_cliente', 'numero_albaran', 'fecha_albaran'])
+        .execute();
+    },
+  },
 };

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | `POST /api/pedidos` | **Crear** un pedido (FEDICOM) | Web · programas de farmacia | `pedidos.controller.ts` |
 | `GET /api/pedidos/:numero` | Consultar un pedido (FEDICOM) | Programas de farmacia | `pedidos.controller.ts` |
-| `GET /api/pedidos?limite=50` | Historial (propio) | Web, «Mis pedidos» | `pedidos.controller.ts` |
+| `GET /api/web/pedidos?limite=50` | Historial (propio) | Web, «Mis pedidos» | `pedidos.controller.ts` |
 
 Respuestas de crear: **201** nuevo · **200** + `PED-ERR-008` reintento (se devuelve el original) ·
 **202** + `PED-WARN-001` guardado pero sin confirmar que el fichero llegó · **503** no se pudo enviar.

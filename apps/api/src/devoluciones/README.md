@@ -7,11 +7,11 @@ El albarán lo crea Sage; aquí solo se **lee**.
 
 | Ruta | Qué hace | Quién la usa | Fichero |
 |---|---|---|---|
-| `GET /api/albaranes?buscar=` | Albaranes de la farmacia dentro del plazo (buscar por nº o artículo) | Web, paso 1 | `albaranes.controller.ts` |
-| `GET /api/albaranes/detalle?numero=Conc/12360&fecha=18/12/2026` | Líneas del albarán y cuánto queda por devolver de cada una | Web, paso 2 | `albaranes.controller.ts` |
+| `GET /api/web/albaranes?buscar=` | Albaranes de la farmacia dentro del plazo (buscar por nº o artículo) | Web, paso 1 | `albaranes.controller.ts` |
+| `GET /api/web/albaranes/detalle?numero=Conc/12360&fecha=18/12/2026` | Líneas del albarán y cuánto queda por devolver de cada una | Web, paso 2 | `albaranes.controller.ts` |
 | `POST /api/devoluciones` | **Crear** la devolución (FEDICOM) | Web, paso 3 · programas de farmacia | `devoluciones.controller.ts` |
 | `GET /api/devoluciones/:numero` | Consultar una devolución (FEDICOM) | Programas de farmacia | `devoluciones.controller.ts` |
-| `GET /api/devoluciones` | Historial (propio) | Web, «Mis devoluciones» | `devoluciones.controller.ts` |
+| `GET /api/web/devoluciones` | Historial (propio) | Web, «Mis devoluciones» | `devoluciones.controller.ts` |
 
 Las dos de albaranes son **propias** (no FEDICOM): existen para que la web pueda mostrar los albaranes y la farmacia
 no tenga que saberse el número. Un programa de farmacia manda directamente `POST /api/devoluciones` con el número.
@@ -70,6 +70,6 @@ Lo común con pedidos (estados, envío del fichero) está en `src/common/envio-s
 TOKEN=$(curl -s localhost:3100/api/authenticate -H 'Content-Type: application/json' \
   -d '{"user":"laguna","password":"demo1234"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).auth_token')
 
-curl -s "localhost:3100/api/albaranes?buscar=caudalie" -H "Authorization: Bearer $TOKEN"
-curl -s "localhost:3100/api/albaranes/detalle?numero=Conc/12360&fecha=18/12/2026" -H "Authorization: Bearer $TOKEN"
+curl -s "localhost:3100/api/web/albaranes?buscar=caudalie" -H "Authorization: Bearer $TOKEN"
+curl -s "localhost:3100/api/web/albaranes/detalle?numero=Conc/12360&fecha=18/12/2026" -H "Authorization: Bearer $TOKEN"
 ```

@@ -30,6 +30,7 @@ function sageFalso(stock: Record<string, number>): SagePort {
     albaranesCliente: async () => [],
     albaran: async () => null,
     albaranEnBruto: async () => null,
+    albaranesCompletos: async () => ({ total: 0, albaranes: [] }),
     comprobarConexion: async () => true,
   };
 }

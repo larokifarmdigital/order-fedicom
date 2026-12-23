@@ -5,14 +5,14 @@ import { DevolucionesService } from './devoluciones.service.js';
 
 /**
  * Propio (no FEDICOM): albaranes de la farmacia para elegir qué devolver. Solo lectura de Sage.
- *  GET /api/albaranes?buscar=                           → albaranes dentro del plazo (buscar: nº de albarán o de pedido, o artículo)
- *  GET /api/albaranes/detalle?numero=Conc/123&fecha=dd/MM/yyyy → líneas con lo que aún se puede devolver
- *  GET /api/albaranes/sage?numero=&fecha=               → SOLO PRUEBAS (MOSTRAR_DATOS_SAGE): todas las columnas de Sage
- * (Número y fecha por query: el número lleva «/».)
+ *  GET /api/web/albaranes?buscar=                           → albaranes dentro del plazo (buscar: nº de albarán o de pedido, o artículo)
+ *  GET /api/web/albaranes/detalle?numero=Conc/123&fecha=dd/MM/yyyy → líneas con lo que aún se puede devolver
+ *  GET /api/web/albaranes/sage?numero=&fecha=               → SOLO PRUEBAS (MOSTRAR_DATOS_SAGE): todas las columnas de Sage
+ * (Número y fecha por query: el número lleva «/».) Los albaranes FEDICOM están en albaranes/.
  */
-@Controller('albaranes')
+@Controller('web/albaranes')
 @UseGuards(JwtGuard)
-export class AlbaranesController {
+export class AlbaranesDevolucionController {
   constructor(private readonly devoluciones: DevolucionesService) {}
 
   @Get()

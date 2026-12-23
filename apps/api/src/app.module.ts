@@ -2,6 +2,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { AlbaranesModule } from './albaranes/albaranes.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogoModule } from './catalogo/catalogo.module.js';
 import { env } from './config/env.js';
@@ -20,7 +21,7 @@ function webEstatica(): DynamicModule[] {
 }
 
 @Module({
-  imports: [...webEstatica(), DbModule, SageModule, AuthModule, PedidosModule, DevolucionesModule, CatalogoModule],
+  imports: [...webEstatica(), DbModule, SageModule, AuthModule, PedidosModule, DevolucionesModule, AlbaranesModule, CatalogoModule],
   controllers: [SaludController, VersionesController],
 })
 export class AppModule {}

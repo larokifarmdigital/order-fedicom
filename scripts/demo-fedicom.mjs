@@ -87,7 +87,7 @@ async function main() {
   console.log(c.gris(`API: ${BASE}   ·   Sin web: así llamaría un programa de farmacia.\n`));
 
   try {
-    await fetch(`${BASE}/api/salud`);
+    await fetch(`${BASE}/api/web/salud`);
   } catch {
     console.error(c.mal(`No se puede conectar con ${BASE}. Arranca la API (pnpm start o pnpm dev:api).`));
     process.exit(1);

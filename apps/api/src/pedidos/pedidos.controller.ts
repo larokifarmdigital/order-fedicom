@@ -13,15 +13,15 @@ const limiteHistorial = z.coerce.number().int().min(1).max(200).catch(50);
  * FEDICOM 5.3:
  *  POST /api/pedidos                → crear pedido (201 nuevo · 200 duplicado · 202 pendiente)
  *  GET  /api/pedidos/:numeroPedido  → consultar pedido
- * Propio (no FEDICOM):
- *  GET  /api/pedidos?limite=50      → historial de la farmacia (o de todas si es admin)
+ * Propio (no FEDICOM), con /web/ delante para distinguirlo:
+ *  GET  /api/web/pedidos?limite=50  → historial de la farmacia (o de todas si es admin)
  */
-@Controller('pedidos')
+@Controller()
 @UseGuards(JwtGuard)
 export class PedidosController {
   constructor(private readonly pedidos: PedidosService) {}
 
-  @Post()
+  @Post('pedidos')
   async crear(
     @Body() body: unknown,
     @Sesion() sesion: SesionToken,
@@ -32,12 +32,12 @@ export class PedidosController {
     return pedido;
   }
 
-  @Get()
+  @Get('web/pedidos')
   historial(@Sesion() sesion: SesionToken, @Query('limite') limite?: string) {
     return this.pedidos.historial(sesion, limiteHistorial.parse(limite ?? 50));
   }
 
-  @Get(':numeroPedido')
+  @Get('pedidos/:numeroPedido')
   consultar(@Param('numeroPedido') numero: string, @Sesion() sesion: SesionToken): Promise<Pedido> {
     return this.pedidos.consultar(numero, sesion);
   }

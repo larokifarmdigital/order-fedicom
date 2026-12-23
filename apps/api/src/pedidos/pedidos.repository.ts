@@ -48,6 +48,8 @@ export interface PedidosRepository {
   /** Unidades servidas en pedidos ENVIANDO o EN_CARPETA, por código de Sage. */
   unidadesPendientes(codigos: string[]): Promise<Map<string, number>>;
   listarPorEstados(estados: readonly EstadoPedido[]): Promise<PedidoEnvio[]>;
+  /** Nombre de fichero .ped → número LK y número de Farmatic (para enlazar los albaranes de Sage con nuestros pedidos). */
+  porFicheros(ficheros: string[]): Promise<Map<string, { numeroPedido: string; numeroPedidoOrigen: string }>>;
 }
 export const PEDIDOS_REPOSITORY = Symbol('PEDIDOS_REPOSITORY');
 
@@ -160,6 +162,16 @@ export class PedidosSqlRepository implements PedidosRepository {
   }
 
   /** Añade las líneas a cada pedido con una sola consulta. */
+  async porFicheros(ficheros: string[]): Promise<Map<string, { numeroPedido: string; numeroPedidoOrigen: string }>> {
+    if (!ficheros.length) return new Map();
+    const filas = await this.db
+      .selectFrom('pedidos')
+      .select(['fichero', 'numero_pedido', 'numero_pedido_origen'])
+      .where('fichero', 'in', ficheros)
+      .execute();
+    return new Map(filas.map((f) => [f.fichero ?? '', { numeroPedido: f.numero_pedido, numeroPedidoOrigen: f.numero_pedido_origen }]));
+  }
+
   private async conLineas(filas: TablaPedidos[]): Promise<PedidoGuardado[]> {
     if (!filas.length) return [];
     const lineas = await this.db

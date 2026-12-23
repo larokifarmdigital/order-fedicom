@@ -45,6 +45,7 @@ const sage: SagePort = {
   albaran: async (cliente, numero, fecha) =>
     cliente === laguna.codigoCliente ? (albaranes.find((a) => a.numeroAlbaran === numero && a.fechaAlbaran === fecha) ?? null) : null,
   albaranEnBruto: async () => null,
+  albaranesCompletos: async () => ({ total: 0, albaranes: [] }),
   comprobarConexion: async () => true,
 };
 

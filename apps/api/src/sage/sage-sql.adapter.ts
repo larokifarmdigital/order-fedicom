@@ -7,10 +7,13 @@ import {
   partirNumeroAlbaran,
   unirNumeroAlbaran,
   unirNumeroPedido,
+  type AlbaranCompletoSage,
   type AlbaranEnBruto,
   type AlbaranResumen,
   type AlbaranSage,
   type ArticuloSage,
+  type FiltroAlbaranes,
+  type LineaAlbaranCompletaSage,
   type SagePort,
 } from './sage.port.js';
 
@@ -267,6 +270,160 @@ export class SageSqlAdapter implements SagePort, OnModuleDestroy {
       cabecera: cabecera.datos,
       lineas: filas.map((f) => f.datos),
       columnasOcultas: cabecera.ocultas + (filas[0]?.ocultas ?? 0),
+    };
+  }
+
+  async albaranesCompletos(f: FiltroAlbaranes): Promise<{ total: number; albaranes: AlbaranCompletoSage[] }> {
+    const p = env.SAGE_PREFIJO_TABLAS;
+    const { req, series } = await this.peticionAlbaranes(f.codigoCliente);
+    req.input('desde', sql.VarChar(10), f.desde);
+    req.input('offset', sql.Int, f.offset);
+    req.input('limit', sql.Int, f.limit);
+    const filtros: string[] = [];
+    const filtrosLinea: string[] = [];
+    if (f.hasta) {
+      req.input('hasta', sql.VarChar(10), f.hasta);
+      filtros.push('AND c.FechaAlbaran < DATEADD(day, 1, CAST(@hasta AS date))');
+    }
+    if (f.numeroAlbaran !== undefined) {
+      const partes = partirNumeroAlbaran(f.numeroAlbaran);
+      if (!partes) return { total: 0, albaranes: [] };
+      req.input('numero', sql.Int, partes.numero);
+      req.input('serie', sql.VarChar(10), partes.serie);
+      filtros.push('AND c.NumeroAlbaran = @numero AND (@serie IS NULL OR c.SerieAlbaran = @serie)');
+    }
+    if (f.fechaAlbaran) {
+      req.input('fechaAlbaran', sql.VarChar(10), f.fechaAlbaran);
+      filtros.push('AND CAST(c.FechaAlbaran AS date) = CAST(@fechaAlbaran AS date)');
+    }
+    if (f.numeroPedidoSage !== undefined) {
+      const partes = partirNumeroAlbaran(f.numeroPedidoSage);
+      if (!partes) return { total: 0, albaranes: [] };
+      req.input('numPedido', sql.Int, partes.numero);
+      req.input('seriePedido', sql.VarChar(10), partes.serie);
+      filtrosLinea.push('AND l.NumeroPedido = @numPedido AND (@seriePedido IS NULL OR l.SeriePedido = @seriePedido)');
+    }
+    if (f.ficheroPedido !== undefined) {
+      // Ruta = ruta completa del fichero (…\HISTORICO\0002_….ped): termina en «\» + nombre. «_» es comodín en LIKE: se escapa.
+      req.input('ruta', sql.NVarChar(300), `%\\${f.ficheroPedido.replace(/[[_%]/g, '[$&]')}`);
+      filtrosLinea.push(`AND EXISTS (SELECT 1 FROM ${p}.CabeceraPedidoCliente pc
+        WHERE pc.CodigoEmpresa = l.CodigoEmpresa AND pc.EjercicioPedido = l.EjercicioPedido
+          AND pc.SeriePedido = l.SeriePedido AND pc.NumeroPedido = l.NumeroPedido AND pc.Ruta LIKE @ruta)`);
+    }
+    const cab = await req.query<{
+      ejercicio: number;
+      serie: string;
+      numero: number;
+      fecha: string;
+      serieFactura: string | null;
+      numeroFactura: number | null;
+      fechaFactura: string | null;
+      total: number;
+    }>(`
+      SELECT c.EjercicioAlbaran AS ejercicio, c.SerieAlbaran AS serie, c.NumeroAlbaran AS numero,
+             CONVERT(varchar(10), c.FechaAlbaran, 103) AS fecha,
+             c.SerieFactura AS serieFactura, c.NumeroFactura AS numeroFactura,
+             CONVERT(varchar(10), c.FechaFactura, 103) AS fechaFactura,
+             COUNT(*) OVER () AS total
+      FROM ${p}.CabeceraAlbaranCliente c
+      WHERE c.CodigoEmpresa = @empresa AND c.CodigoCliente = @cliente
+        AND c.FechaAlbaran >= CAST(@desde AS date)
+        ${series}
+        ${filtros.join('\n        ')}
+        AND EXISTS (SELECT 1 FROM ${p}.LineasAlbaranCliente l
+          WHERE l.CodigoEmpresa = c.CodigoEmpresa AND l.EjercicioAlbaran = c.EjercicioAlbaran
+            AND l.SerieAlbaran = c.SerieAlbaran AND l.NumeroAlbaran = c.NumeroAlbaran AND l.UnidadesServidas > 0
+            ${filtrosLinea.join('\n            ')})
+      ORDER BY c.FechaAlbaran DESC, c.NumeroAlbaran DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
+    const cabeceras = cab.recordset;
+    if (!cabeceras.length) return { total: 0, albaranes: [] };
+
+    const lin = (await this.conexion()).request();
+    lin.input('empresa', sql.Int, env.SAGE_CODIGO_EMPRESA);
+    const claves = cabeceras.map((c, i) => {
+      lin.input(`e${i}`, sql.SmallInt, c.ejercicio);
+      lin.input(`s${i}`, sql.VarChar(10), c.serie);
+      lin.input(`n${i}`, sql.Int, c.numero);
+      return `(l.EjercicioAlbaran = @e${i} AND l.SerieAlbaran = @s${i} AND l.NumeroAlbaran = @n${i})`;
+    });
+    // Solo columnas de venta a la farmacia: nunca PrecioCoste ni ImporteCoste.
+    const lineas = await lin.query<{
+      ejercicio: number;
+      serie: string;
+      numero: number;
+      orden: number;
+      codigo: string;
+      descripcion: string | null;
+      unidades: number;
+      regalo: number | null;
+      precio: number;
+      pvp: number | null;
+      bruto: number;
+      neto: number;
+      baseIva: number;
+      iva: number;
+      cuotaIva: number;
+      recargo: number;
+      cuotaRecargo: number;
+      lote: string | null;
+      almacen: string | null;
+      seriePedido: string | null;
+      numeroPedido: number | null;
+      ruta: string | null;
+    }>(`
+      SELECT l.EjercicioAlbaran AS ejercicio, l.SerieAlbaran AS serie, l.NumeroAlbaran AS numero,
+             l.Orden AS orden, l.CodigoArticulo AS codigo, l.DescripcionArticulo AS descripcion,
+             l.UnidadesServidas AS unidades, l.UnidadesRegalo AS regalo,
+             l.Precio AS precio, a.PrecioVentaPublico AS pvp, l.ImporteBruto AS bruto, l.ImporteNeto AS neto,
+             l.BaseIva AS baseIva, l.[%Iva] AS iva, l.CuotaIva AS cuotaIva, l.[%Recargo] AS recargo, l.CuotaRecargo AS cuotaRecargo,
+             l.Partida AS lote, l.CodigoAlmacen AS almacen,
+             l.SeriePedido AS seriePedido, l.NumeroPedido AS numeroPedido, pc.Ruta AS ruta
+      FROM ${p}.LineasAlbaranCliente l
+      LEFT JOIN ${p}.Articulos a ON a.CodigoEmpresa = l.CodigoEmpresa AND a.CodigoArticulo = l.CodigoArticulo
+      LEFT JOIN ${p}.CabeceraPedidoCliente pc
+        ON pc.CodigoEmpresa = l.CodigoEmpresa AND pc.EjercicioPedido = l.EjercicioPedido
+       AND pc.SeriePedido = l.SeriePedido AND pc.NumeroPedido = l.NumeroPedido
+      WHERE l.CodigoEmpresa = @empresa AND l.UnidadesServidas > 0 AND (${claves.join(' OR ')})
+      ORDER BY l.Orden`);
+
+    const texto = (v: string | null) => (v?.trim() ? v.trim() : null);
+    const porAlbaran = new Map<string, LineaAlbaranCompletaSage[]>();
+    for (const l of lineas.recordset) {
+      const clave = `${l.ejercicio}|${l.serie}|${l.numero}`;
+      porAlbaran.set(clave, [
+        ...(porAlbaran.get(clave) ?? []),
+        {
+          orden: Number(l.orden),
+          codigoArticulo: String(l.codigo).trim(),
+          descripcion: String(l.descripcion ?? '').trim(),
+          unidades: Number(l.unidades),
+          unidadesRegalo: Number(l.regalo ?? 0),
+          precio: Number(l.precio),
+          pvp: l.pvp === null ? null : Number(l.pvp),
+          importeBruto: Number(l.bruto),
+          importeNeto: Number(l.neto),
+          baseIva: Number(l.baseIva),
+          porcentajeIva: Number(l.iva),
+          cuotaIva: Number(l.cuotaIva),
+          porcentajeRecargo: Number(l.recargo),
+          cuotaRecargo: Number(l.cuotaRecargo),
+          lote: texto(l.lote),
+          codigoAlmacen: texto(l.almacen),
+          numeroPedido: unirNumeroPedido(l.seriePedido, l.numeroPedido),
+          rutaPedido: texto(l.ruta),
+        },
+      ]);
+    }
+    return {
+      total: Number(cabeceras[0].total),
+      albaranes: cabeceras.map((c) => ({
+        numeroAlbaran: unirNumeroAlbaran(c.serie, c.numero),
+        fechaAlbaran: c.fecha,
+        numeroFactura: c.numeroFactura ? unirNumeroAlbaran(c.serieFactura ?? '', c.numeroFactura) : null,
+        fechaFactura: c.numeroFactura ? c.fechaFactura : null,
+        lineas: porAlbaran.get(`${c.ejercicio}|${c.serie}|${c.numero}`) ?? [],
+      })),
     };
   }
 

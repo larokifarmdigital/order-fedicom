@@ -30,7 +30,7 @@ pnpm dev
 ```
 
 - Web: http://localhost:3001
-- API: http://localhost:3100/api/salud
+- API: http://localhost:3100/api/web/salud
 
 Usuarios de ejemplo (contraseña `demo1234`, **cámbiala antes de producción**):
 `laguna`, `torrents`, `broggi`, `chamarro` y `admin`.
@@ -43,7 +43,7 @@ En `apps/api/.env`:
 - `SAGE_MODO=sql` → usa SQL Server real. Solo desde la oficina. Rellena `SAGE_HOST`, `SAGE_USER`, `SAGE_PASSWORD`.
   Si la consulta falla por el servidor enlazado, cambia `SAGE_PREFIJO_TABLAS` de `SQLMURANO.Sage.dbo` a `Sage.dbo`.
 
-Comprueba la conexión en http://localhost:3100/api/salud (`"conectado": true`).
+Comprueba la conexión en http://localhost:3100/api/web/salud (`"conectado": true`).
 
 ## Crear usuarios
 

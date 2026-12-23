@@ -96,6 +96,10 @@ En Farmatic, en el protocolo de comunicación del mayorista Larokifarm:
 | Usuario / contraseña | los de la farmacia en este software (`Data\users.json`, apartado 7) |
 | Código de cliente | el de Sage: Laguna `430000001`, Torrents `430000002`… |
 
+Con esa misma conexión Farmatic puede **descargar los albaranes** de la farmacia (FEDICOM 5.6: líneas, lote,
+precios, IVA y recargo, leídos de Sage) y **confirmar la recepción** (5.7: lote y caducidad, se guardan en la BD de
+este software). El PDF del albarán todavía no está disponible.
+
 Si el «test de conexión» falla, mira el log `Escritorio\LarokifarmOrders\Data\service.log`: cada llamada deja una
 línea `[HTTP] POST /authenticate → 201` (o el error: 401 = usuario/contraseña, 404 = ruta que no existe). Si no aparece
 ninguna línea, la petición no llega: firewall (puerto 3100) o VPN.

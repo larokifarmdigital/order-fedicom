@@ -3,8 +3,8 @@ import { FEDICOM_VERSION } from '@larokifarm/fedicom';
 import { env } from '../config/env.js';
 import { SAGE_PORT, type SagePort } from '../sage/sage.port.js';
 
-/** GET /api/salud — para comprobar que la API está viva y conectada a Sage. */
-@Controller('salud')
+/** Propio (no FEDICOM): GET /api/web/salud — para comprobar que la API está viva y conectada a Sage. */
+@Controller('web/salud')
 export class SaludController {
   constructor(@Inject(SAGE_PORT) private readonly sage: SagePort) {}
 

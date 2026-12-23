@@ -44,13 +44,19 @@
 ## Más adelante
 
 - [ ] Propuesta de llevar los pedidos al backoffice (Vercel + Auth.js) con Cloudflare Tunnel: `docs/propuesta-backoffice.md`.
-- [ ] Estado «Servido» y PDF del albarán leyendo Sage (`SuPedido`, `CabeceraAlbaranCliente`): ver preguntas 6–7 de `docs/formato-fichero-pedido.md`.
+- [x] Albaranes FEDICOM 5.6 (`GET /albaranes`, `GET /albaranes/{numero}`) leyendo Sage y confirmación de recepción 5.7 (`POST /albaranes/confirmacion`, en la BD propia). Rutas propias movidas a `/api/web/…`.
+- [ ] PDF del albarán (FEDICOM 5.6.2 con `Accept: application/pdf`; hoy responde 406): ¿Sage puede dejarlo en una carpeta, o lo generamos?
+- [ ] Caducidad del lote en los albaranes: Sage no la guarda en `LineasAlbaranCliente.FechaCaduca` (vacía); en `AcumuladoStock` solo está en ~2 % de los lotes.
+- [ ] Confirmar con el partner de Sage que guarda `Ruta` también para nuestros `.ped` (enlaza albarán → pedido LK y el filtro `numeroPedido`/`numeroPedidoOrigen`).
+- [ ] Devoluciones desde Farmatic con CN7: hoy se compara el código tal cual con el del albarán (CN6) y daría LIN-DEV-ERR-003.
+- [ ] Ver en la web del admin las confirmaciones de recepción (tabla `confirmaciones_albaran`).
+- [ ] Estado «Servido» del pedido leyendo el albarán de Sage.
 
 ## Antes de producción (revisión de seguridad)
 
 - [ ] **Contraseñas reales**: hoy todos los usuarios (también `admin`) usan `demo1234`. Una distinta y larga por usuario.
 - [ ] `helmet` (cabeceras de seguridad) y límite explícito del body JSON (`256kb`) en `main.ts`.
-- [ ] Limitar la longitud de `q` en `/api/catalogo` (100 caracteres).
+- [ ] Limitar la longitud de `q` en `/api/web/catalogo` (100 caracteres).
 - [ ] `usuarios.json` mal editado → hoy da 500 en todos los logins. Capturar, avisar en el log y responder 503.
 - [ ] Desactivar un usuario no invalida su token hasta que caduca (`JWT_EXPIRA`). Valorar comprobar `activo` en el guard.
 - [ ] TLS hacia SQL Server (`encrypt`) si el servidor lo soporta.

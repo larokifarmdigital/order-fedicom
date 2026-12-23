@@ -38,9 +38,9 @@ Sage 200c lee esa carpeta cada 4 min → pasa el pedido a Mecalux (almacén) →
 ## Estructura (monorepo pnpm)
 
 ```
-apps/api        NestJS 12 (ESM). Módulos: auth, sage, catalogo, pedidos, devoluciones, salud (+ `common`, `db`, `config`)
+apps/api        NestJS 12 (ESM). Módulos: auth, sage, catalogo, pedidos, devoluciones, albaranes, salud (+ `common`, `db`, `config`)
 apps/web        Next.js 16, export estático, por features (auth, catalogo, carrito, pedidos, devoluciones; rutas `/devoluciones` y `/devoluciones/nueva`)
-packages/fedicom  Tipos y códigos del protocolo (sección 7 y anexo 8 del PDF). Fuente única de verdad.
+packages/fedicom  Tipos y códigos del protocolo (sección 7 y anexo 8 del PDF; incluye Albaran, ConfirmacionAlbaran y los códigos ALB-ERR, CONF-ERR, LIN-CONF-ERR). Fuente única de verdad.
 docs/           Arquitectura, pendientes, formatos de fichero, instalación en la VM, PDF de FEDICOM
 scripts/        preparar.mjs (despliegue), demo
 ```
@@ -53,7 +53,8 @@ Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front 
 - **Rutas con y sin `/api`**: las rutas FEDICOM responden también sin prefijo (`/authenticate`, `/pedidos`…) porque Farmatic usa la URL base sin `/api`. Lo hace `common/rutas-fedicom.middleware.ts` reescribiendo a `/api`. Trampa: un GET sin `Authorization` que acepta `text/html` se deja a la web, porque `/pedidos/` y `/devoluciones/` también son páginas.
 - `GET /endpoint-fedicom-protocol-versions` (FEDICOM 5.2) en `salud/versiones.controller.ts`.
 - Cada petición a la API registra una línea `[HTTP]` (método, ruta, estado, ms, ip, software-id). **Nunca** el cuerpo.
-- Endpoints que FEDICOM no define (catálogo, historial, admin) son **propios** y se marcan como tales en comentarios.
+- Endpoints que FEDICOM no define (catálogo, historial, albaranes para devolver, salud, admin) son **propios** y viven bajo `/api/web/…` (`web/catalogo`, `web/pedidos`, `web/devoluciones`, `web/albaranes`, `web/salud`). **Regla: todo lo que no lleva `/web/` es FEDICOM.** Los controladores de pedidos y devoluciones usan `@Controller()` con la ruta completa en cada método; el de la web de devoluciones es `AlbaranesDevolucionController`.
+- **Albaranes FEDICOM 5.6 y 5.7** (`apps/api/src/albaranes/`, detalle en su README): `GET /albaranes` (máx. 50, `X-Total-Count`, por defecto último año), `GET /albaranes/{numeroAlbaran}` (también con la barra sin codificar: `:serie/:numero`; PDF → 406 `ALB-ERR-999`) y `POST /albaranes/confirmacion` (guarda en la tabla propia `confirmaciones_albaran`, migración `0004`). Todo se lee de Sage con `SagePort.albaranesCompletos`, **nunca** `PrecioCoste` ni `ImporteCoste`. `numeroAlbaran` = «Serie/Número»; Sage reinicia la numeración cada año, gana el más reciente. El total se calcula redondeando impuestos por grupo para coincidir con `ImporteLiquido` de Sage (mapeo puro en `albaran-fedicom.ts`, con test). Las líneas se enlazan con nuestros pedidos LK por `CabeceraPedidoCliente.Ruta` (acaba en el nombre del `.ped`) y `pedidos.fichero`. No se envía caducidad: `FechaCaduca` viene vacía en Sage.
 - **Sage es solo lectura.** Nunca escribir en la BD de Sage. Los pedidos entran a Sage **solo** por fichero en la carpeta.
 - **Nunca** enviar al navegador `PrecioCompra`, `PrecioMedio`, `MargenD`, `MargenF`, `ValorSaldo`, `CodigoProveedor`.
 - **Stock**: `StockVirtual = Σ UnidadSaldo − Σ PendienteServir` de los almacenes **000 y 001**. La farmacia solo ve **disponible / no disponible**.
@@ -77,7 +78,7 @@ Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front 
 
 ## Fuera de alcance por ahora
 
-Códigos de barras, tarifas/descuentos por farmacia, facturas, mostrar albaranes como funcionalidad propia (solo se leen para validar devoluciones), servicio demorado (`PUT /pedidos`), mantener el canal v1/v2.
+Códigos de barras, tarifas/descuentos por farmacia, facturas, PDF del albarán (hoy 406), servicio demorado (`PUT /pedidos`), mantener el canal v1/v2.
 
 ## Convenciones de código
 
@@ -111,3 +112,4 @@ pnpm test           # tests de la API (Vitest)
 ## Estado y pendientes
 
 Ver `docs/pendientes.md`. **Devoluciones** (FEDICOM 5.4) en `apps/api/src/devoluciones/` (mismo patrón que pedidos: Mutex, ENVIANDO→EN_CARPETA→RECOGIDO/REVISAR, fichero `DEV_<n>.txt`, vigilante); valida cada línea contra el albarán de Sage (solo lectura, `SagePort.albaran`): existe y es del cliente, artículo y línea (`ordenLineaAlbaran`), no más de lo servido menos lo ya devuelto, plazo `DEVOLUCIONES_PLAZO_DIAS`, motivos 11 y 13 no habilitados. Responde una lista: 201, o 206 con las líneas rechazadas en otra devolución sin número. Formato: `docs/formato-fichero-devolucion.md`. Carpetas comunes con pedidos en `common/carpeta-sage.ts`. El **fichero de pedido** usa el formato `.ped` que Sage ya importa del canal FEDICOM v1/v2 (formato v3, `docs/formato-fichero-pedido.md`): nombre `<prefijo>_ddmmaa_hhmmss_NNN.ped`, con prefijo `PEDIDOS_PREFIJO_FICHERO` (por defecto `0002`; **`0001` es el canal actual, nunca usarlo**); contenido en líneas de ancho fijo de 21 caracteres `codigoCliente(9)+codigoArticulo(6)+pedidas(3)+falta(3)`, CRLF. Sage crea la línea con `pedidas − falta` (queda en `CabeceraPedidoCliente.Ruta`). Implementado en `apps/api/src/pedidos/fichero-pedido.writer.ts` (`FicheroPedidoPedWriter`; `escribirAtomico` recibe el nombre completo). Consecuencias: máximo **999 unidades por línea** (schema y web) y el catálogo SQL solo ofrece artículos con código de **6 dígitos**. Si cambia el formato, cambiar doc y writer y subir la versión. Los `.ped` reales contienen datos de farmacias: están en `.gitignore` (`*.ped`, `/0001_*`), no commitearlos. Las devoluciones siguen en `DEV_<n>.txt`.
+- **Pendiente conocido**: las devoluciones de Farmatic con CN7 aún no se traducen a CN6 (ver `docs/pendientes.md`).

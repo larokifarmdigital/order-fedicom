@@ -4,10 +4,10 @@ import { CatalogoService, type ArticuloCatalogo } from './catalogo.service.js';
 
 /**
  * Endpoints PROPIOS (no son FEDICOM: el protocolo no define búsqueda de catálogo).
- *  GET /api/catalogo?q=ibuprofeno         → búsqueda (mín. 2 caracteres)
- *  GET /api/catalogo/stock?codigos=a,b,c  → refresco de disponibilidad (carrito, productos visibles)
+ *  GET /api/web/catalogo?q=ibuprofeno         → búsqueda (mín. 2 caracteres)
+ *  GET /api/web/catalogo/stock?codigos=a,b,c  → refresco de disponibilidad (carrito, productos visibles)
  */
-@Controller('catalogo')
+@Controller('web/catalogo')
 @UseGuards(JwtGuard)
 export class CatalogoController {
   constructor(private readonly catalogo: CatalogoService) {}

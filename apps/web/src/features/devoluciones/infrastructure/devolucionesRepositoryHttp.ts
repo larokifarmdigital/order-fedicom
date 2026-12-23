@@ -63,21 +63,21 @@ const detalleAlbaran = z.object({
 });
 export type DetalleAlbaran = z.infer<typeof detalleAlbaran>;
 
-/** Propio — GET /albaranes?buscar= (albaranes dentro del plazo de devolución) */
+/** Propio — GET /web/albaranes?buscar= (albaranes dentro del plazo de devolución) */
 export async function albaranes(buscar: string) {
-  const { data } = await privateApi.get('/albaranes', { params: buscar ? { buscar } : {} });
+  const { data } = await privateApi.get('/web/albaranes', { params: buscar ? { buscar } : {} });
   return listaAlbaranes.parse(data);
 }
 
-/** Propio — GET /albaranes/detalle?numero=&fecha= */
+/** Propio — GET /web/albaranes/detalle?numero=&fecha= */
 export async function detalleDeAlbaran(numero: string, fecha: string) {
-  const { data } = await privateApi.get('/albaranes/detalle', { params: { numero, fecha } });
+  const { data } = await privateApi.get('/web/albaranes/detalle', { params: { numero, fecha } });
   return detalleAlbaran.parse(data);
 }
 
-/** SOLO PRUEBAS — GET /albaranes/sage: todas las columnas del albarán en Sage (sin costes ni márgenes). */
+/** SOLO PRUEBAS — GET /web/albaranes/sage: todas las columnas del albarán en Sage (sin costes ni márgenes). */
 export async function albaranEnBruto(numero: string, fecha: string) {
-  const { data } = await privateApi.get('/albaranes/sage', { params: { numero, fecha } });
+  const { data } = await privateApi.get('/web/albaranes/sage', { params: { numero, fecha } });
   return z
     .object({ cabecera: z.record(z.string(), z.unknown()), lineas: z.array(z.record(z.string(), z.unknown())), columnasOcultas: z.number() })
     .parse(data);
@@ -89,8 +89,8 @@ export async function crearDevolucion(devolucion: Devolucion): Promise<Devolucio
   return z.array(devolucionSchema).parse(data);
 }
 
-/** Propio — GET /devoluciones (historial) */
+/** Propio — GET /web/devoluciones (historial) */
 export async function historialDevoluciones(limite = 50): Promise<DevolucionRespuesta[]> {
-  const { data } = await privateApi.get('/devoluciones', { params: { limite } });
+  const { data } = await privateApi.get('/web/devoluciones', { params: { limite } });
   return z.array(devolucionSchema).parse(data);
 }
