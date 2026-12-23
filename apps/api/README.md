@@ -9,11 +9,11 @@ Lee primero el `CLAUDE.md` de la raíz (reglas del negocio). Este documento expl
 ## 1. La idea en 30 segundos
 
 ```
-Farmacia ──HTTP──▶ API ──lee (solo SELECT)──▶ SQL Server de Sage   (artículos, stock, albaranes)
-                    │
-                    ├──guarda──▶ BD propia (SQLite)                 (pedidos, devoluciones)
-                    │
-                    └──escribe──▶ PED_….txt / DEV_….txt en una carpeta ──▶ Sage los importa
+Farmatic / web ──HTTP──▶ API ──lee (solo SELECT)──▶ SQL Server de Sage   (artículos, stock, albaranes)
+                          │
+                          ├──guarda──▶ BD propia (SQLite)                 (pedidos, devoluciones)
+                          │
+                          └──escribe──▶ ….ped / DEV_….txt en una carpeta ──▶ Sage los importa
 ```
 
 - **Sage es de solo lectura.** Nunca se escribe en su BD. Los pedidos le llegan **por fichero**.
@@ -113,5 +113,5 @@ Sin acceso a Sage (fuera de la oficina): `SAGE_MODO=csv` en `apps/api/.env` usa 
 - Sage **solo lectura**. Los pedidos y devoluciones entran a Sage **solo por fichero**.
 - Ficheros **atómicos** (`.tmp` → `.ped` / `.txt`): Sage nunca lee uno a medias (`common/carpeta-sage.ts`).
 - Una farmacia solo ve y crea lo **suyo** (`codigoCliente` del token). El admin consulta todo pero no crea.
-- Rutas, campos y códigos FEDICOM se copian **tal cual** del PDF.
+- Rutas, campos y códigos FEDICOM se copian **tal cual** del PDF. Responden con y sin `/api` (`/authenticate`, `/pedidos`…): Farmatic usa solo `http://servidor:puerto` (`common/rutas-fedicom.middleware.ts`). Cada llamada deja una línea `[HTTP]` en el log (sin el cuerpo).
 - TypeScript estricto, sin `any`; imports con `.js`; comentarios en español.

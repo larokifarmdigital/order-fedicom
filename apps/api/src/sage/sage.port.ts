@@ -61,6 +61,8 @@ export interface SagePort {
   buscarArticulos(texto: string, limite: number): Promise<ArticuloSage[]>;
   /** Devuelve los artículos pedidos por código (los que no existan no aparecen en el resultado). */
   articulosPorCodigo(codigos: string[]): Promise<Map<string, ArticuloSage>>;
+  /** EAN13 → CodigoArticulo, de los que Sage tenga (Articulos.CodigoAlternativo). */
+  codigosPorEan(eans: string[]): Promise<Map<string, string>>;
   /**
    * Albaranes de la farmacia desde `desde` (yyyy-mm-dd), más recientes primero. Sin abonos ni series de devolución.
    * `buscar` (opcional): número de albarán o de pedido, o código / parte del nombre de un artículo que venga en él.

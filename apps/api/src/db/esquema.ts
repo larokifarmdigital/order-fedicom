@@ -21,7 +21,10 @@ export interface TablaPedidoLineas {
   /** Posición de la línea dentro del pedido (0, 1, 2…). No es el "orden" FEDICOM, que puede repetirse. */
   posicion: number;
   orden: number;
+  /** Tal como lo mandó la farmacia (CN7, EAN13 o el de Sage): se le responde con este. */
   codigo_articulo: string;
+  /** CodigoArticulo de Sage (6 cifras). null en pedidos anteriores a la migración 0003 (eran iguales). */
+  codigo_sage: string | null;
   descripcion_articulo: string | null;
   cantidad: number;
   cantidad_falta: number;

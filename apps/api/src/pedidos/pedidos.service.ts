@@ -10,7 +10,8 @@ import { Mutex } from '../common/mutex.js';
 import { SAGE_PORT, type SagePort } from '../sage/sage.port.js';
 import { FICHERO_PEDIDO_WRITER, type FicheroPedidoWriter } from './fichero-pedido.writer.js';
 import { erroresFedicom, pedidoEntrada, type PedidoEntrada } from './pedido.schema.js';
-import { PEDIDOS_REPOSITORY, type PedidoGuardado, type PedidosRepository } from './pedidos.repository.js';
+import { PEDIDOS_REPOSITORY, type LineaGuardada, type PedidoGuardado, type PedidosRepository } from './pedidos.repository.js';
+import { codigoSage, esEan13 } from './codigos-articulo.js';
 import { repartirStock, servidasDe } from './reparto-stock.js';
 
 /** Resultado de crear: el código HTTP depende de si es nuevo, un reintento o está pendiente. */
@@ -108,15 +109,26 @@ export class PedidosService {
     return { status: 200, pedido: { ...aFedicom(original), incidencias } };
   }
 
-  /** Paso 3: stock de Sage y lo pendiente de importar → líneas con lo que se sirve y lo que falta. */
-  private async resolverLineas(entrada: PedidoEntrada) {
-    const codigos = [...new Set(entrada.lineas.map((l) => l.codigoArticulo))];
+  /**
+   * Paso 3: código de la farmacia (CN7/EAN13) → código de Sage; stock de Sage y lo pendiente de importar
+   * → líneas con lo que se sirve y lo que falta. Cada línea conserva el código que mandó la farmacia.
+   */
+  private async resolverLineas(entrada: PedidoEntrada): Promise<LineaGuardada[]> {
+    const eans = [...new Set(entrada.lineas.map((l) => l.codigoArticulo).filter(esEan13))];
+    const eanEnSage = await this.sage.codigosPorEan(eans);
+    const enSage = entrada.lineas.map((l) => ({ ...l, codigoArticulo: codigoSage(l.codigoArticulo, eanEnSage) }));
+
+    const codigos = [...new Set(enSage.map((l) => l.codigoArticulo))];
     const [articulos, pendientes] = await Promise.all([this.sage.articulosPorCodigo(codigos), this.repo.unidadesPendientes(codigos)]);
-    return repartirStock(entrada.lineas, articulos, pendientes);
+    return repartirStock(enSage, articulos, pendientes).map((l, i) => ({
+      ...l,
+      codigoArticulo: entrada.lineas[i].codigoArticulo,
+      codigoSage: l.codigoArticulo,
+    }));
   }
 
   /** Paso 4: se guarda ANTES de escribir el fichero (ENVIANDO, o SIN_SERVICIO si no hay nada que servir). */
-  private async guardar(entrada: PedidoEntrada, sesion: SesionToken, lineas: PedidoGuardado['lineas']): Promise<PedidoGuardado> {
+  private async guardar(entrada: PedidoEntrada, sesion: SesionToken, lineas: LineaGuardada[]): Promise<PedidoGuardado> {
     const ahora = new Date();
     const numeroPedido = await this.repo.siguienteNumero(ahora);
     const hayServicio = lineas.some((l) => servidasDe(l) > 0);
@@ -170,6 +182,7 @@ function aFedicom(p: PedidoGuardado): Pedido {
     numeroPedidoOrigen: p.numeroPedidoOrigen,
     fechaPedido: aFechaHoraFedicom(new Date(p.fechaPedido)),
     observaciones: p.observaciones,
-    lineas: p.lineas,
+    // codigoSage es interno: a la farmacia se le responde con el código que mandó.
+    lineas: p.lineas.map(({ codigoSage: _interno, ...l }) => l),
   };
 }

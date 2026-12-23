@@ -96,6 +96,27 @@ export class SageSqlAdapter implements SagePort, OnModuleDestroy {
     return new Map(r.recordset.map((a) => [a.codigoArticulo.trim(), normalizar(a)]));
   }
 
+  async codigosPorEan(eans: string[]): Promise<Map<string, string>> {
+    if (eans.length === 0) return new Map();
+    const p = env.SAGE_PREFIJO_TABLAS;
+    const req = await this.peticion();
+    const params = eans.map((e, i) => {
+      req.input(`ean${i}`, sql.VarChar(20), e);
+      return `@ean${i}`;
+    });
+    const r = await req.query<{ codigoArticulo: string; ean: string }>(`
+      SELECT a.CodigoArticulo AS codigoArticulo, LTRIM(RTRIM(a.CodigoAlternativo)) AS ean
+      FROM ${p}.Articulos a
+      WHERE a.CodigoEmpresa = @empresa
+        AND a.CodigoArticulo LIKE '[0-9][0-9][0-9][0-9][0-9][0-9]'
+        AND LTRIM(RTRIM(a.CodigoAlternativo)) IN (${params.join(', ')})
+      ORDER BY a.CodigoArticulo`);
+    // Si un EAN está repetido en dos artículos (pasa en muy pocos), se queda el primero.
+    const mapa = new Map<string, string>();
+    for (const f of r.recordset) if (!mapa.has(f.ean)) mapa.set(f.ean, f.codigoArticulo.trim());
+    return mapa;
+  }
+
   /** Parámetros comunes de las consultas de albaranes: empresa, cliente y series excluidas. */
   private async peticionAlbaranes(codigoCliente: string): Promise<{ req: sql.Request; series: string }> {
     const req = (await this.conexion()).request();

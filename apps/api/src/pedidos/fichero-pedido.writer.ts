@@ -36,14 +36,15 @@ const cifras = (n: number, largo: number) => String(n).padStart(largo, '0');
 export function contenidoFichero(pedido: PedidoGuardado): string {
   if (!/^\d{9}$/.test(pedido.codigoCliente)) throw new Error(`Pedido ${pedido.numeroPedido}: codigoCliente "${pedido.codigoCliente}" no cabe en el formato .ped`);
   const filas = pedido.lineas.flatMap((l) => {
+    const codigo = l.codigoSage ?? l.codigoArticulo;
     const falta = l.cantidadFalta ?? 0;
     // Artículos que no existen en Sage (todo en falta) no se pueden escribir y Sage tampoco los importaría.
-    if (!RE_ARTICULO.test(l.codigoArticulo)) {
+    if (!RE_ARTICULO.test(codigo)) {
       if (falta >= l.cantidad) return [];
-      throw new Error(`Pedido ${pedido.numeroPedido}: el artículo "${l.codigoArticulo}" no cabe en el formato .ped (6 cifras)`);
+      throw new Error(`Pedido ${pedido.numeroPedido}: el artículo "${codigo}" no cabe en el formato .ped (6 cifras)`);
     }
-    if (l.cantidad > MAX_UNIDADES) throw new Error(`Pedido ${pedido.numeroPedido}: más de ${MAX_UNIDADES} unidades de ${l.codigoArticulo}`);
-    return [`${pedido.codigoCliente}${l.codigoArticulo}${cifras(l.cantidad, 3)}${cifras(falta, 3)}`];
+    if (l.cantidad > MAX_UNIDADES) throw new Error(`Pedido ${pedido.numeroPedido}: más de ${MAX_UNIDADES} unidades de ${codigo}`);
+    return [`${pedido.codigoCliente}${codigo}${cifras(l.cantidad, 3)}${cifras(falta, 3)}`];
   });
   return filas.join('\r\n') + '\r\n';
 }

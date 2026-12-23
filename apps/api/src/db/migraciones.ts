@@ -83,4 +83,11 @@ export const migraciones: Record<string, Migration> = {
       await db.schema.createIndex('ix_devlineas_albaran').on('devolucion_lineas').columns(['numero_albaran', 'fecha_albaran']).execute();
     },
   },
+  // Farmatic manda CN7 o EAN13: se guarda también el código de Sage, que es el que va al .ped y al stock.
+  '0003-codigo-sage': {
+    async up(db: Kysely<unknown>) {
+      await db.schema.alterTable('pedido_lineas').addColumn('codigo_sage', texto(20)).execute();
+      await db.schema.createIndex('ix_lineas_codigo_sage').on('pedido_lineas').column('codigo_sage').execute();
+    },
+  },
 };

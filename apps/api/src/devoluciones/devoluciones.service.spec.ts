@@ -38,6 +38,7 @@ const albaranes: AlbaranSage[] = [
 
 const sage: SagePort = {
   buscarArticulos: async () => [],
+  codigosPorEan: async () => new Map(),
   articulosPorCodigo: async () => new Map(),
   albaranesCliente: async () => [],
   // Los albaranes son de Laguna: para otra farmacia «no existen».

@@ -19,7 +19,7 @@ pedidos.controller.ts        recibe el POST y pone el código HTTP
 pedidos.service.ts           crear():
         ├─ validar()          formato y farmacia = la del token                    (pedido.schema.ts)
         ├─ ¿reintento?        mismo numeroPedidoOrigen → el original               (pedidos.repository.ts)
-        ├─ resolverLineas()   stock real → lo que se sirve y lo que falta          (reparto-stock.ts)
+        ├─ resolverLineas()   CN7/EAN13 → código Sage; stock real → servido/falta  (codigos-articulo.ts, reparto-stock.ts)
         ├─ guardar()          BD propia, estado ENVIANDO                           (pedidos.repository.ts)
         └─ enviarASage()      fichero 0002_…_NNN.ped en la carpeta                 (fichero-pedido.writer.ts)
                                                        │

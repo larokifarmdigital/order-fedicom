@@ -10,6 +10,7 @@ import { DevolucionesModule } from './devoluciones/devoluciones.module.js';
 import { PedidosModule } from './pedidos/pedidos.module.js';
 import { SageModule } from './sage/sage.module.js';
 import { SaludController } from './salud/salud.controller.js';
+import { VersionesController } from './salud/versiones.controller.js';
 
 /** En producción NestJS sirve también la web compilada (apps/web/out): un solo programa, un solo puerto. */
 function webEstatica(): DynamicModule[] {
@@ -20,6 +21,6 @@ function webEstatica(): DynamicModule[] {
 
 @Module({
   imports: [...webEstatica(), DbModule, SageModule, AuthModule, PedidosModule, DevolucionesModule, CatalogoModule],
-  controllers: [SaludController],
+  controllers: [SaludController, VersionesController],
 })
 export class AppModule {}

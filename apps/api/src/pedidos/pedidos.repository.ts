@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Incidencia, LineaPedido } from '@larokifarm/fedicom';
+import { sql } from 'kysely';
 import { DB, type Db } from '../db/conexion.js';
 import type { TablaPedidoLineas, TablaPedidos } from '../db/esquema.js';
 import { siguienteNumeroDelDia } from '../db/numeracion.js';
@@ -15,6 +16,9 @@ import type { EstadoEnvio } from '../common/envio-sage.js';
 export type EstadoPedido = EstadoEnvio | 'SIN_SERVICIO';
 export const ESTADOS_PENDIENTES: readonly EstadoPedido[] = ['ENVIANDO', 'EN_CARPETA'];
 
+/** Línea FEDICOM + el código de Sage al que se tradujo el que mandó la farmacia (ver codigos-articulo.ts). */
+export type LineaGuardada = LineaPedido & { codigoSage?: string };
+
 export interface PedidoGuardado {
   numeroPedido: string;
   codigoCliente: string;
@@ -25,7 +29,7 @@ export interface PedidoGuardado {
   fichero: string | null;
   observaciones?: string;
   /** Líneas ya resueltas (con cantidadFalta, precio, incidencias), en formato FEDICOM. */
-  lineas: LineaPedido[];
+  lineas: LineaGuardada[];
 }
 
 /** Lo justo para seguir el fichero de un pedido (sin las líneas). */
@@ -41,7 +45,7 @@ export interface PedidosRepository {
   buscar(numeroPedido: string): Promise<PedidoGuardado | null>;
   listarPorCliente(codigoCliente: string, limite: number): Promise<PedidoGuardado[]>;
   listarTodos(limite: number): Promise<PedidoGuardado[]>;
-  /** Unidades servidas en pedidos ENVIANDO o EN_CARPETA, por artículo. */
+  /** Unidades servidas en pedidos ENVIANDO o EN_CARPETA, por código de Sage. */
   unidadesPendientes(codigos: string[]): Promise<Map<string, number>>;
   listarPorEstados(estados: readonly EstadoPedido[]): Promise<PedidoEnvio[]>;
 }
@@ -126,15 +130,17 @@ export class PedidosSqlRepository implements PedidosRepository {
 
   async unidadesPendientes(codigos: string[]): Promise<Map<string, number>> {
     if (!codigos.length) return new Map();
+    // Antes de la migración 0003 no había codigo_sage: el código guardado ya era el de Sage.
+    const codigo = sql<string>`coalesce(l.codigo_sage, l.codigo_articulo)`;
     const filas = await this.db
       .selectFrom('pedido_lineas as l')
       .innerJoin('pedidos as p', 'p.numero_pedido', 'l.numero_pedido')
-      .select((eb) => ['l.codigo_articulo', eb.fn.sum<number>(eb('l.cantidad', '-', eb.ref('l.cantidad_falta'))).as('unidades')])
+      .select((eb) => [codigo.as('codigo'), eb.fn.sum<number>(eb('l.cantidad', '-', eb.ref('l.cantidad_falta'))).as('unidades')])
       .where('p.estado', 'in', [...ESTADOS_PENDIENTES])
-      .where('l.codigo_articulo', 'in', codigos)
-      .groupBy('l.codigo_articulo')
+      .where(codigo, 'in', codigos)
+      .groupBy(codigo)
       .execute();
-    return new Map(filas.map((f) => [f.codigo_articulo, Number(f.unidades)]));
+    return new Map(filas.map((f) => [f.codigo, Number(f.unidades)]));
   }
 
   async listarPorEstados(estados: readonly EstadoPedido[]): Promise<PedidoEnvio[]> {
@@ -183,12 +189,13 @@ export class PedidosSqlRepository implements PedidosRepository {
   }
 }
 
-function aFilaLinea(numeroPedido: string, posicion: number, l: LineaPedido): TablaPedidoLineas {
+function aFilaLinea(numeroPedido: string, posicion: number, l: LineaGuardada): TablaPedidoLineas {
   return {
     numero_pedido: numeroPedido,
     posicion,
     orden: l.orden ?? posicion + 1,
     codigo_articulo: l.codigoArticulo,
+    codigo_sage: l.codigoSage ?? l.codigoArticulo,
     descripcion_articulo: l.descripcionArticulo ?? null,
     cantidad: l.cantidad,
     cantidad_falta: l.cantidadFalta ?? 0,
@@ -198,10 +205,11 @@ function aFilaLinea(numeroPedido: string, posicion: number, l: LineaPedido): Tab
   };
 }
 
-function deFilaLinea(f: TablaPedidoLineas): LineaPedido {
+function deFilaLinea(f: TablaPedidoLineas): LineaGuardada {
   return {
     orden: f.orden,
     codigoArticulo: f.codigo_articulo,
+    codigoSage: f.codigo_sage ?? f.codigo_articulo,
     descripcionArticulo: f.descripcion_articulo ?? undefined,
     cantidad: f.cantidad,
     cantidadFalta: f.cantidad_falta,

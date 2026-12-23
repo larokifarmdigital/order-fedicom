@@ -86,6 +86,20 @@ netsh advfirewall firewall add rule name="Larokifarm Pedidos" dir=in action=allo
 Después, desde otro equipo: `http://<IP-de-la-VM>:3100`.
 (Si las farmacias llegan por la VPN desde otra subred, habrá que añadir su rango en `remoteip`.)
 
+### Conectar Farmatic (FEDICOM v3)
+
+En Farmatic, en el protocolo de comunicación del mayorista Larokifarm:
+
+| Campo | Valor |
+|---|---|
+| URL | `http://<IP-de-la-VM>:3100` (sin `/api`; también vale con `/api`) |
+| Usuario / contraseña | los de la farmacia en este software (`Data\users.json`, apartado 7) |
+| Código de cliente | el de Sage: Laguna `430000001`, Torrents `430000002`… |
+
+Si el «test de conexión» falla, mira el log `Escritorio\LarokifarmOrders\Data\service.log`: cada llamada deja una
+línea `[HTTP] POST /authenticate → 201` (o el error: 401 = usuario/contraseña, 404 = ruta que no existe). Si no aparece
+ninguna línea, la petición no llega: firewall (puerto 3100) o VPN.
+
 ## 6. Cambiar a la carpeta compartida (cuando Joan Carles pase la ruta)
 
 En los ejemplos, `<RUTA>` es la ruta que pase Joan Carles (algo como `\\WMSLAROKIFARM\<carpeta>`), y `<HISTORICO>`

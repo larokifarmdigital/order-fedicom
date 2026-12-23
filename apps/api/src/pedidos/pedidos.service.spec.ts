@@ -17,6 +17,7 @@ const laguna: SesionToken = { sub: 'laguna', codigoCliente: '430000001', nombre:
 function sageFalso(stock: Record<string, number>): SagePort {
   return {
     buscarArticulos: async () => [],
+    codigosPorEan: async () => new Map(),
     articulosPorCodigo: async (codigos) =>
       new Map(
         codigos
@@ -93,6 +94,27 @@ describe('PedidosService.crear', () => {
     const [fichero] = await ficheros();
     // Cliente + artículo + 5 pedidas + 2 en falta: Sage crea la línea con 3.
     expect(await readFile(join(dir, fichero), 'utf8')).toBe('430000001650001005002\r\n');
+  });
+
+  it('Farmatic manda CN7 o EAN13: se responde con ese código y el .ped lleva el de Sage', async () => {
+    const sage = { ...sageFalso({ '650001': 10, '150113': 10 }), codigosPorEan: async () => new Map([['8412345678905', '650001']]) };
+    const { pedido } = await new PedidosService(sage, repo, writer).crear(
+      entrada('O1', [
+        { codigoArticulo: '6500014', cantidad: 1 }, // CN7
+        { codigoArticulo: '8412345678905', cantidad: 2 }, // EAN13 que Sage tiene
+        { codigoArticulo: '8470001501134', cantidad: 3 }, // EAN13 847000 + CN6 + control
+      ]),
+      laguna,
+    );
+
+    expect(pedido.lineas.map((l) => [l.codigoArticulo, l.cantidadFalta])).toEqual([
+      ['6500014', 0],
+      ['8412345678905', 0],
+      ['8470001501134', 0],
+    ]);
+    expect(pedido.lineas.some((l) => 'codigoSage' in l)).toBe(false);
+    const [fichero] = await ficheros();
+    expect(await readFile(join(dir, fichero), 'utf8')).toBe('430000001650001001000\r\n430000001650001002000\r\n430000001150113003000\r\n');
   });
 
   it('nada que servir: SIN_SERVICIO y sin fichero', async () => {

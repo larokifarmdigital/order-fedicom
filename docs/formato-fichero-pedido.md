@@ -67,6 +67,8 @@ pedido de Sage. Comprobado en Sage: `005003` → línea de 2 unidades; `001000` 
 - **Las líneas todo en falta también se escriben** (como hace el canal actual). Un pedido sin nada que servir no
   genera fichero.
 - Máximo **999 unidades** por línea (3 cifras): la web y la API no dejan pedir más. El máximo histórico en Sage es 900.
+- El artículo va siempre con el **código de Sage**. Farmatic manda CN7 o EAN13 (FEDICOM v3): la plataforma lo
+  traduce (CN7 sin el dígito de control; EAN13 por `Articulos.CodigoAlternativo`) y responde a la farmacia con su código.
 - Solo artículos con **código de 6 cifras** (casi todos: 38.904). Los demás (`GASTOS…`, `DEV-0`, `IVA1`…) no se
   ofrecen en la web.
 - **No lleva** número de pedido, fecha, observaciones ni precios: el formato no tiene sitio. Se aplican las

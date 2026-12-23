@@ -1,21 +1,22 @@
 # CLAUDE.md — Plataforma de pedidos FEDICOM v3 · Larokifarm
 
-Última actualización: 2026-12-22
+Última actualización: 2026-12-23
 
 Contexto permanente del proyecto para Claude Code. Léelo entero antes de proponer o cambiar nada.
 
 ## Qué es
 
 Larokifarm es un **distribuidor farmacéutico**. Sus 4 farmacias hacen pedidos hoy con FEDICOM v1/v2.
-Este proyecto les da:
+**Giro del cliente:** las farmacias pedirán desde **Farmatic** (su programa de farmacia) por FEDICOM v3 contra esta API, no desde nuestra web. Este proyecto les da:
 
-1. Una **web propia** (PWA) para buscar artículos, ver si están disponibles y enviar pedidos y devoluciones (FEDICOM 5.4).
-2. Un **web service FEDICOM v3** que recibe esos pedidos (y en el futuro los de cualquier programa de farmacia: Farmatic, Unycop…).
-3. Un **panel de administración** para Larokifarm (hoy: modo admin de solo consulta; propuesta del backoffice en `docs/propuesta-backoffice.md`).
+1. Un **web service FEDICOM v3** (lo principal) que recibe pedidos y devoluciones (5.4) de Farmatic (y en el futuro de Unycop…).
+2. Una **web propia** (PWA) con buscador de artículos, pedidos y devoluciones; queda sobre todo para el **admin** de Larokifarm (modo solo consulta; propuesta del backoffice en `docs/propuesta-backoffice.md`).
+
+Configuración en Farmatic: URL base `http://servidor:3100` (sin `/api`), usuario y contraseña de la farmacia (`Data\users.json`) y `codigoCliente` (430000001…).
 
 Flujo de un pedido:
 ```
-Farmacia (navegador, por VPN) → API NestJS → consulta stock en SQL Server (Sage 200c, solo lectura)
+Farmatic (o la web, por VPN) → API NestJS → consulta stock en SQL Server (Sage 200c, solo lectura)
                                           → guarda el pedido en su BD
                                           → escribe un FICHERO .ped en \\WMSLAROKIFARM\Fedicomv3\
 Sage 200c lee esa carpeta cada 4 min → pasa el pedido a Mecalux (almacén) → el fichero va a \Historico\
@@ -49,6 +50,9 @@ Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front 
 ## Reglas del dominio (no negociables)
 
 - **FEDICOM**: rutas, nombres de campos, códigos de error/incidencia y formato de errores `[{codigo, descripcion}]` se copian **exactamente** del PDF (`docs/fedicom/`). Fechas: `dd/MM/yyyy` y `dd/MM/yyyy HH:mm:ss`. Cabecera `Content-Api-Version` en todas las respuestas. Auth: `POST /api/authenticate` → `auth_token` (JWT) y `Authorization: Bearer`.
+- **Rutas con y sin `/api`**: las rutas FEDICOM responden también sin prefijo (`/authenticate`, `/pedidos`…) porque Farmatic usa la URL base sin `/api`. Lo hace `common/rutas-fedicom.middleware.ts` reescribiendo a `/api`. Trampa: un GET sin `Authorization` que acepta `text/html` se deja a la web, porque `/pedidos/` y `/devoluciones/` también son páginas.
+- `GET /endpoint-fedicom-protocol-versions` (FEDICOM 5.2) en `salud/versiones.controller.ts`.
+- Cada petición a la API registra una línea `[HTTP]` (método, ruta, estado, ms, ip, software-id). **Nunca** el cuerpo.
 - Endpoints que FEDICOM no define (catálogo, historial, admin) son **propios** y se marcan como tales en comentarios.
 - **Sage es solo lectura.** Nunca escribir en la BD de Sage. Los pedidos entran a Sage **solo** por fichero en la carpeta.
 - **Nunca** enviar al navegador `PrecioCompra`, `PrecioMedio`, `MargenD`, `MargenF`, `ValorSaldo`, `CodigoProveedor`.
@@ -58,6 +62,7 @@ Por qué monorepo: un solo desarrollador, tipos FEDICOM compartidos entre front 
 - La pantalla es orientativa; **la comprobación definitiva es al enviar** el pedido. Si algo se agotó → `cantidadFalta` + `LIN-PED-WARN-001`.
 - Una farmacia solo puede pedir y consultar **sus** pedidos y devoluciones (`codigoCliente` del token). El **admin** ve los de todas las farmacias (con el nombre de la farmacia), **no crea** (error AUTH-006) y la web lo lleva al historial.
 - `MOSTRAR_DATOS_SAGE=true` (solo pruebas, en producción `false`) habilita la vista del albarán en bruto; las columnas privadas se filtran siempre en `sage/columnas-privadas.ts`.
+- **Códigos de artículo**: Farmatic envía `codigoArticulo` como CN7 (con dígito de control) o EAN13; el `CodigoArticulo` de Sage es el CN de 6 dígitos. `pedidos/codigos-articulo.ts` (puro, con test) traduce: 7 dígitos → quita el control; 13 → `SagePort.codigosPorEan` (`Articulos.CodigoAlternativo`) o, si no está y empieza por `847000`, dígitos 7-12; otro → igual. La respuesta a la farmacia **devuelve siempre el código que envió** (regla FEDICOM); el de Sage se guarda en `pedido_lineas.codigo_sage` (migración `0003-codigo-sage`) y es el que usan el `.ped` y el stock pendiente (`coalesce` con `codigo_articulo` en filas antiguas). `LineaGuardada = LineaPedido & { codigoSage }`.
 - Ocultar artículos "basura": descripción `xxx%`, `nooo%`, precio 0. (`!!!` parece promoción; ver `docs/articulos-ocultos.md`.)
 - Escritura de ficheros **atómica** (`.tmp` + renombrar) para que Sage no lea un fichero a medias.
 

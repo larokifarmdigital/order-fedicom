@@ -47,6 +47,11 @@ export class SageCsvAdapter implements SagePort {
     return new Map(this.articulos.filter((a) => set.has(a.codigoArticulo)).map((a) => [a.codigoArticulo, a]));
   }
 
+  /** El CSV de ejemplo no tiene EAN: los 847000… se traducen igual (ver pedidos/codigos-articulo.ts). */
+  async codigosPorEan(): Promise<Map<string, string>> {
+    return new Map();
+  }
+
   /**
    * Albaranes de EJEMPLO, iguales para todas las farmacias y con fechas relativas a hoy:
    * DEMO/1001 (ayer), DEMO/1002 (hace 6 días, con un artículo repetido en dos líneas) y

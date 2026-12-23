@@ -42,7 +42,8 @@ describe('PedidosSqlRepository', () => {
     const original = pedido('LK202611250001', 'EN_CARPETA', {
       observaciones: 'Urgente',
       lineas: [
-        { orden: 1, codigoArticulo: 'A', descripcionArticulo: 'Ibuprofeno', cantidad: 2, cantidadFalta: 0, precio: 1.25 },
+        // Farmatic manda CN7; en Sage es el CN6.
+        { orden: 1, codigoArticulo: '1417132', codigoSage: '141713', descripcionArticulo: 'Ibuprofeno', cantidad: 2, cantidadFalta: 0, precio: 1.25 },
         {
           orden: 2,
           codigoArticulo: 'B',
@@ -53,14 +54,16 @@ describe('PedidosSqlRepository', () => {
       ],
     });
     await repo.crear(original);
+    expect(await repo.unidadesPendientes(['141713', '1417132'])).toEqual(new Map([['141713', 2]]));
 
     const leido = await repo.buscar('LK202611250001');
     expect(leido?.observaciones).toBe('Urgente');
     expect(leido?.lineas).toEqual([
-      { orden: 1, codigoArticulo: 'A', descripcionArticulo: 'Ibuprofeno', cantidad: 2, cantidadFalta: 0, precio: 1.25 },
+      { orden: 1, codigoArticulo: '1417132', codigoSage: '141713', descripcionArticulo: 'Ibuprofeno', cantidad: 2, cantidadFalta: 0, precio: 1.25 },
       {
         orden: 2,
         codigoArticulo: 'B',
+        codigoSage: 'B',
         cantidad: 3,
         cantidadFalta: 3,
         incidencias: [{ codigo: 'LIN-PED-WARN-001', descripcion: 'No hay existencias' }],
